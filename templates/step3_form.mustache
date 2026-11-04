@@ -139,10 +139,22 @@ Source: PostScript::ISOLatin1Encoding (Perl)
             background: #e9ecef;
         }
 
+        .topic-item-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
         .topic-item span {
             font-size: 1rem;
             color: #333;
             font-family: 'Roboto', sans-serif;
+        }
+
+        .topic-meta {
+            font-size: 0.8rem;
+            color: #6b7280;
         }
 
         .topic-item button {
@@ -224,6 +236,22 @@ Source: PostScript::ISOLatin1Encoding (Perl)
             transform: translateY(-2px);
         }
 
+        .haccgen-limit-warning {
+            background: #8a6d1b !important;
+            border-color: #8a6d1b !important;
+        }
+
+        .haccgen-limit-warning,
+        .haccgen-limit-warning p,
+        .haccgen-limit-warning a.btn {
+            color: #fff !important;
+        }
+
+        .haccgen-limit-warning a.btn {
+            background: #0069cc !important;
+            border-color: #0069cc !important;
+        }
+
         /* Animations */
         @keyframes slideIn {
             from { opacity: 0; transform: translateX(20px); }
@@ -259,10 +287,13 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                 <div class="input-section">
                     {{#errors.general}}
                         <div class="alert alert-danger" role="alert">
-                            {{errors.general}}
+                            <p class="mb-2">{{errors.general}}</p>
+                            {{#errors.quota_exceeded}}
+                            <a href="{{quota_upgrade_url}}" class="btn btn-primary btn-sm">{{#str}}quota_exceeded_upgrade, local_haccgen{{/str}}</a>
+                            {{/errors.quota_exceeded}}
                         </div>
                     {{/errors.general}}
-                    <form action="{{action}}" method="post" id="haccgen-form">
+                    <form action="{{action}}" method="post" id="haccgen-form" data-course-minutes="{{course_duration_minutes}}" data-affordable-minutes="{{affordable_minutes}}" data-max-topic-minutes="{{max_topic_minutes}}" data-has-minute-allowance="{{#has_minute_allowance}}1{{/has_minute_allowance}}{{^has_minute_allowance}}0{{/has_minute_allowance}}" data-generation-minutes="{{generation_minutes}}" data-minutes-unlimited="{{#minutes_unlimited}}1{{/minutes_unlimited}}{{^minutes_unlimited}}0{{/minutes_unlimited}}">
                         <input type="hidden" name="id" value="{{courseid}}">
                         <input type="hidden" name="step" value="{{currentstep}}">
                         <input type="hidden" name="generationtype" value="{{generationtype}}">
@@ -282,7 +313,10 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                             {{#topics}}
                             
                                 <div class="topic-item" draggable="true" data-index="{{@index}}" data-content="{{content}}" data-id="{{id}}" data-topicdata="{{&encoded_topicdata}}" tabindex="0">
-                                    <span>Topic {{index_plus_one}}: {{title}}</span>
+                                    <div class="topic-item-text">
+                                        <span class="topic-title">Topic {{index_plus_one}}: {{title}}</span>
+                                        <small class="topic-meta"></small>
+                                    </div>
                                     <div>
                                         <button type="button" class="move-btn"><i class="fas fa-arrows-alt"></i></button>
                                         <button type="button" class="edit-btn"><i class="fas fa-pencil-alt"></i></button>
@@ -295,14 +329,31 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                                 <button type="button" class="btn modern-btn modern-btn-secondary" onclick="window.location.href='{{action}}?id={{courseid}}&step=1'">{{#str}}returntostep1, local_haccgen{{/str}}</button>
                             {{/topics}}
                         </div>
+                        {{#word_limit_warning}}
+                        <div class="alert alert-warning haccgen-limit-warning mt-3 mb-0" role="status">
+                            <p class="mb-2">{{word_limit_warning}}</p>
+                            <a href="{{quota_upgrade_url}}" class="btn btn-primary btn-sm">{{#str}}quota_exceeded_upgrade, local_haccgen{{/str}}</a>
+                        </div>
+                        {{/word_limit_warning}}
+
+                        {{#add_topic_blocked_message}}
+                        <div class="alert alert-warning mt-3" role="status">
+                            <p class="mb-2">{{add_topic_blocked_message}}</p>
+                            <a href="{{quota_upgrade_url}}" class="btn btn-primary btn-sm">{{#str}}quota_exceeded_upgrade, local_haccgen{{/str}}</a>
+                        </div>
+                        {{/add_topic_blocked_message}}
 
                         <!-- Add More Topics Button -->
+                        {{#can_add_topics}}
                         <button type="button" id="add-topic-btn" class="btn modern-btn modern-btn-primary mt-3">{{#str}}addtopic, local_haccgen{{/str}}</button>
+                        {{/can_add_topics}}
 
                         <!-- Form Buttons -->
                          <div class="form-group d-flex justify-content-start gap-2 mt-4">
                             <button type="submit" name="action" value="back" class="btn modern-btn modern-btn-secondary">{{#str}}back, local_haccgen{{/str}}</button>
+                            {{#can_add_topics}}
                             <button type="submit" name="action" value="save" class="btn modern-btn modern-btn-primary" id="save-btn">{{#str}}generate, local_haccgen{{/str}}</button>
+                            {{/can_add_topics}}
                         </div>
                     </form>
                 </div>
@@ -380,7 +431,9 @@ Source: PostScript::ISOLatin1Encoding (Perl)
 
  <div class="mb-3">
   <label for="edit-topic-duration" class="form-label">{{#str}}estimatedduration, local_haccgen{{/str}}</label>
-  <input type="text" class="form-control" id="edit-topic-duration" name="estimated_duration">
+  <input type="number" class="form-control" id="edit-topic-duration" name="estimated_duration" min="1" max="{{max_topic_minutes}}" step="1" required>
+  <div id="topic-duration-budget" class="form-text"></div>
+  <div id="topic-duration-error" class="text-danger small"></div>
 </div>
 
 <div class="mb-3">
@@ -412,7 +465,7 @@ Source: PostScript::ISOLatin1Encoding (Perl)
 
 <div class="mb-3" id="quiz-question-count-group" style="display: none;">
   <label for="edit-topic-quiz-questions" class="form-label">{{#str}}numberofquizquestions, local_haccgen{{/str}}</label>
-  <input type="number" class="form-control" id="edit-topic-quiz-questions" min="1" value="1">
+  <input type="number" class="form-control" id="edit-topic-quiz-questions" min="1" max="10" step="1" value="1">
 </div>
 
 
@@ -511,6 +564,110 @@ newObjectiveInput.addEventListener('keydown', (e) => {
         }
     }
 
+    const MIN_TOPIC_MINUTES = 1;
+    const parsedTopicCap = parseInt(form && form.dataset.maxTopicMinutes ? form.dataset.maxTopicMinutes : '30', 10);
+    const MAX_TOPIC_MINUTES = Number.isInteger(parsedTopicCap) && parsedTopicCap > 0 ? parsedTopicCap : 30;
+    const MAX_LESSON_TOPICS = 25;
+    const MAX_QUIZ_QUESTIONS = 10;
+
+    function topicMetaText(data) {
+        const minutes = parseDurationMinutes(data.estimated_duration);
+        let text = minutes > 0 ? minutes + ' minutes' : '';
+        if (!isSummaryTopic(data) && data.has_quiz) {
+            const count = Math.max(0, Math.min(MAX_QUIZ_QUESTIONS, parseInt(data.quiz_question_count || '0', 10) || 0));
+            if (count > 0) {
+                const label = count === 1 ? 'question' : 'questions';
+                text += (text ? ' · ' : '') + 'Quiz, ' + count + ' ' + label;
+            }
+        }
+        return text;
+    }
+
+    function refreshTopicWordDisplay() {
+        Array.from(topicsWrapper.querySelectorAll('.topic-item')).forEach((item) => {
+            const data = readTopicItem(item);
+            const meta = item.querySelector('.topic-meta');
+            if (meta) {
+                meta.textContent = topicMetaText(data);
+            }
+        });
+    }
+    const durationBudgetEl = document.getElementById('topic-duration-budget');
+    const durationErrorEl = document.getElementById('topic-duration-error');
+
+    function parseDurationMinutes(value) {
+        const text = String(value || '').toLowerCase();
+        const range = text.match(/(\d+)\s*-\s*(\d+)/);
+        if (range) {
+            return Math.round((parseInt(range[1], 10) + parseInt(range[2], 10)) / 2);
+        }
+        const match = text.match(/(\d+)/);
+        return match ? parseInt(match[1], 10) : 0;
+    }
+
+    function readTopicItem(item) {
+        try {
+            return JSON.parse(decodeURIComponent(item.dataset.topicdata || '{}'));
+        } catch (ignore) {
+            return {};
+        }
+    }
+
+    function isSummaryTopic(data) {
+        return !!(data && (data.is_course_summary || data.is_summary || data.is_summary_topic));
+    }
+
+    function lessonItems(exceptItem) {
+        return Array.from(topicsWrapper.querySelectorAll('.topic-item')).filter((item) => {
+            if (item === exceptItem) {
+                return false;
+            }
+            return !isSummaryTopic(readTopicItem(item));
+        });
+    }
+
+    function showDurationBudget() {
+        if (durationErrorEl) {
+            durationErrorEl.textContent = '';
+        }
+        if (durationBudgetEl) {
+            durationBudgetEl.textContent = 'Enter 1 to ' + MAX_TOPIC_MINUTES + ' minutes.';
+        }
+    }
+
+    function topicPlanError() {
+        const items = Array.from(topicsWrapper.querySelectorAll('.topic-item'));
+        let lessonCount = 0;
+        for (const item of items) {
+            const data = readTopicItem(item);
+            const minutes = parseDurationMinutes(data.estimated_duration);
+            const summary = isSummaryTopic(data);
+            if (minutes < MIN_TOPIC_MINUTES) {
+                return 'Enter a valid duration in minutes for "' + (data.title || 'this topic') + '".';
+            }
+            if (minutes > MAX_TOPIC_MINUTES) {
+                return 'Enter a duration between 1 and ' + MAX_TOPIC_MINUTES + ' minutes for "' + (data.title || 'this topic') + '".';
+            }
+            if (summary) {
+                continue;
+            }
+            if (data.has_quiz) {
+                const quizCount = parseInt(data.quiz_question_count || '0', 10);
+                if (quizCount < 1 || quizCount > MAX_QUIZ_QUESTIONS) {
+                    return 'Quiz questions for "' + (data.title || 'this topic') + '" must be between 1 and 10.';
+                }
+            }
+            lessonCount++;
+        }
+        if (lessonCount < 1) {
+            return 'Add at least one topic before generating content.';
+        }
+        if (lessonCount > MAX_LESSON_TOPICS) {
+            return 'A course can have at most 25 topics besides the course summary.';
+        }
+        return '';
+    }
+
     quizYesRadio.addEventListener('change', toggleQuizQuestionCount);
     quizNoRadio.addEventListener('change', toggleQuizQuestionCount);
 
@@ -536,7 +693,9 @@ newObjectiveInput.addEventListener('keydown', (e) => {
             editIdInput.value = topicdata.id || item.dataset.id || '';
             edittitleInput.value = topicdata.title || '';
             editDescriptionInput.value = topicdata.description || '';
-            editDurationInput.value = topicdata.estimated_duration || '';
+            const parsedMinutes = parseDurationMinutes(topicdata.estimated_duration);
+            editDurationInput.value = parsedMinutes ? String(parsedMinutes) : '';
+            showDurationBudget();
             quizYesRadio.checked = false || topicdata.has_quiz;
             quizNoRadio.checked = !topicdata.has_quiz;
             quizQuestionCountGroup.style.display = topicdata.has_quiz ? 'block' : 'none';
@@ -569,10 +728,16 @@ newObjectiveInput.addEventListener('keydown', (e) => {
     });
 
     // Handle Add Topic button
+    if (addTopicBtn) {
     addTopicBtn.addEventListener('click', () => {
+        if (lessonItems(null).length >= MAX_LESSON_TOPICS) {
+            window.alert('A course can have at most 25 topics besides the course summary.');
+            return;
+        }
         edittitleInput.value = '';
         editDescriptionInput.value = '';
-        editDurationSpan.textContent = '';
+        editDurationInput.value = '10';
+        showDurationBudget();
         objectivesList.innerHTML = '';
         quizNoRadio.checked = true;
         quizYesRadio.checked = false;
@@ -586,6 +751,7 @@ newObjectiveInput.addEventListener('keydown', (e) => {
         const modalInstance = new bootstrap.Modal(editModal);
         modalInstance.show();
     });
+    }
 
     // Handle Save Changes in Modal (Add/Edit)
     document.getElementById('edit-topic-form').addEventListener('submit', function (e) {
@@ -594,7 +760,21 @@ newObjectiveInput.addEventListener('keydown', (e) => {
         const newTitle = edittitleInput.value.trim();
         const newDesc = editDescriptionInput.value.trim();
       
-        const duration = editDurationInput.value.trim();
+        const minutes = parseInt(editDurationInput.value, 10);
+        showDurationBudget();
+        const quizCount = parseInt(quizQuestionInput.value || '1', 10);
+        if (!Number.isInteger(minutes) || minutes < MIN_TOPIC_MINUTES || minutes > MAX_TOPIC_MINUTES) {
+            if (durationErrorEl) {
+                durationErrorEl.textContent = 'Enter a duration between 1 and ' + MAX_TOPIC_MINUTES + ' minutes.';
+            }
+            return;
+        }
+        if (quizYesRadio.checked && (quizCount < 1 || quizCount > MAX_QUIZ_QUESTIONS)) {
+            if (durationErrorEl) {
+                durationErrorEl.textContent = 'Quiz questions must be between 1 and 10.';
+            }
+            return;
+        }
 
 const objectives = Array.from(objectivesList.querySelectorAll('li')).map(li =>
   li.querySelector('span').textContent.trim()
@@ -611,10 +791,10 @@ const objectives = Array.from(objectivesList.querySelectorAll('li')).map(li =>
             id: editIdInput.value || `topic-${Date.now()}`,
             title: newTitle,
             description: newDesc,
-            estimated_duration: duration,
+            estimated_duration: minutes + ' minutes',
             learning_objectives: objectives,
             has_quiz: quizYesRadio.checked,
-            quiz_question_count: quizYesRadio.checked ? parseInt(quizQuestionInput.value || '1', 10) : 0,
+            quiz_question_count: quizYesRadio.checked ? quizCount : 0,
             is_course_summary: existingTopic.is_course_summary || false,
             content: ''
         };
@@ -637,7 +817,10 @@ const objectives = Array.from(objectivesList.querySelectorAll('li')).map(li =>
             newTopic.setAttribute('data-topicdata', encodedData);
             newTopic.tabIndex = 0;
             newTopic.innerHTML = `
-                <span>Topic ${newIndex + 1}: ${newTitle}</span>
+                <div class="topic-item-text">
+                    <span class="topic-title">Topic ${newIndex + 1}: ${newTitle}</span>
+                    <small class="topic-meta"></small>
+                </div>
                 <div>
                     <button type="button" class="move-btn"><i class="fas fa-arrows-alt"></i></button>
                     <button type="button" class="edit-btn"><i class="fas fa-pencil-alt"></i></button>
@@ -648,28 +831,32 @@ const objectives = Array.from(objectivesList.querySelectorAll('li')).map(li =>
         } else if (window.currentEditingItem) {
             const item = window.currentEditingItem;
             item.dataset.topicdata = encodedData;
-            const span = item.querySelector('span');
+            const span = item.querySelector('.topic-title') || item.querySelector('span');
             const index = Array.from(topicsWrapper.querySelectorAll('.topic-item')).indexOf(item);
             span.textContent = `Topic ${index + 1}: ${newTitle}`;
         }
 
         updateTopicOrder();
         bootstrap.Modal.getInstance(editModal).hide();
-        saveBtn.disabled = false;
+        if (saveBtn) {
+            saveBtn.disabled = false;
+        }
     });
 
     // Reset modal state when closed
     editModal.addEventListener('hidden.bs.modal', function () {
         window.currentEditingItem = null;
         window.isAddingNewTopic = false;
-        saveBtn.disabled = false;
+        if (saveBtn) {
+            saveBtn.disabled = false;
+        }
     });
 
     // Update topic order
     function updateTopicOrder() {
         const topics = Array.from(topicsWrapper.querySelectorAll('.topic-item'));
         const order = topics.map((item, index) => {
-            const span = item.querySelector('span');
+            const span = item.querySelector('.topic-title') || item.querySelector('span');
             const title = span.textContent.split(':').slice(1).join(':').trim();
             item.dataset.index = index;
             span.textContent = `Topic ${index + 1}: ${title}`;
@@ -691,9 +878,7 @@ const objectives = Array.from(objectivesList.querySelectorAll('li')).map(li =>
         });
 
         topicOrderInput.value = JSON.stringify(order);
-        console.log('Updated topic_order:', order);
-
-       
+        refreshTopicWordDisplay();
     }
 
 updateTopicOrder();
@@ -725,11 +910,24 @@ topicsWrapper.addEventListener('dragend', () => {
     form.addEventListener('submit', function (e) {
         const submitter = e.submitter || document.activeElement;
         if (submitter && submitter === saveBtn) {
+            updateTopicOrder();
+            const planError = topicPlanError();
+            if (planError) {
+                e.preventDefault();
+                window.alert(planError);
+                return;
+            }
             setTimeout(() => {
-                saveBtn.disabled = true;
-                backBtn.disabled = true;
-                addTopicBtn.disabled = true;
-                saveBtn.innerHTML = spinnerHTML;
+                if (saveBtn) {
+                    saveBtn.disabled = true;
+                    saveBtn.innerHTML = spinnerHTML;
+                }
+                if (backBtn) {
+                    backBtn.disabled = true;
+                }
+                if (addTopicBtn) {
+                    addTopicBtn.disabled = true;
+                }
             }, 0);
         }
     });

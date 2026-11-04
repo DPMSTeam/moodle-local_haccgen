@@ -58,6 +58,9 @@ $PAGE->set_url('/local/haccgen/manage.php', ['id' => $courseid, 'step' => $step]
 $PAGE->set_title(get_string('manageai', 'local_haccgen'));
 $PAGE->set_heading($course->fullname);
 $PAGE->requires->js('/lib/requirejs.php'); // Load RequireJS.
+if ($step == 4) {
+    $PAGE->add_body_class('haccgen-step4');
+}
 
 $editorid = 'id_contenteditor';
 // Draft itemid for editor uploads (Tiny/uploader needs a stable draft itemid).
@@ -78,17 +81,23 @@ file_prepare_draft_area(
     ['subdirs' => 0, 'maxfiles' => -1, 'maxbytes' => 0]
 );
 // Editor options array.
+// itemid must be the draft area above so repository uploads land where
+// local_haccgen_promote_html_media can copy them out later.
 $editoroptions = [
     'maxfiles' => -1,
     'maxbytes' => 0,
+    'areamaxbytes' => FILE_AREA_MAX_BYTES_UNLIMITED,
     'trusttext' => true,
     'context' => $userctx,
-    'subdirs' => false,
+    'subdirs' => 0,
+    'itemid' => $contenteditordraftitemid,
 ];
 
 // Attach the editor to the textarea.
+// The third argument adds Browse repositories to Insert media.
 $editor = editors_get_preferred_editor(FORMAT_HTML);
-$editorinitjs = $editor->use_editor($editorid, $editoroptions);
+$fpoptions = local_haccgen_editor_filepicker_options($userctx, $contenteditordraftitemid, $editoroptions);
+$editorinitjs = $editor->use_editor($editorid, $editoroptions, $fpoptions);
 
 // Create the actual <textarea> element.
 $textarea = html_writer::tag('textarea', '', [
@@ -113,6 +122,7 @@ $hasdraft = $DB->record_exists('local_haccgen_content', [
 ]);
 
 $errors = [];
+$topicplanposted = null;
 
 // Always define this early (it was used before definition in the original file).
 $isdraft = optional_param('savedraft', 0, PARAM_BOOL);
@@ -270,13 +280,6 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
         }
     } else if ($step == 2) {
         $validlevels = ['Beginner', 'Intermediate', 'Advanced'];
-        $validdurations = [
-            'Less than 15 minutes',
-            'Less than 30 minutes',
-            'Less than 60 minutes',
-            'Less than 90 minutes',
-            'Less than 120 minutes',
-        ];
         $validtones = ['Formal', 'Conversational', 'Engaging'];
         $validlanguages = ['English', 'Hindi'];
         $validsummary = ['yes', 'no'];  // ADD THIS LINE.
@@ -294,7 +297,7 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
         }
 
         $data->courseduration = required_param('courseduration', PARAM_TEXT);
-        if (!in_array($data->courseduration, $validdurations)) {
+        if (!local_haccgen_is_allowed_course_duration($data->courseduration, local_haccgen_course_minute_allowance())) {
             $errors['courseduration'] = get_string('please_select', 'local_haccgen');
         }
 
@@ -357,6 +360,11 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
 
     // Remove/guard undefined debug that referenced $lang/$labels before they exist.
 
+    if ($step === 2 && empty($errors) && local_haccgen_word_balance_exhausted()) {
+        $errors['general'] = get_string('quota_exceeded_body', 'local_haccgen');
+        $errors['quota_exceeded'] = true;
+    }
+
     if (empty($errors)) {
         $haccgendata->TOPICTITLE = $data->coursename ?? '';
         $haccgendata->targetaudience = $data->targetaudience ?? '';
@@ -385,6 +393,28 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
         if ($step == 3 && $action === 'save' && !empty($data->topic_order)) {
             try {
                 $topics = json_decode($data->topic_order, true, 512, JSON_THROW_ON_ERROR);
+                $plan = local_haccgen_validate_topic_plan(
+                    $topics,
+                    (string) ($haccgendata->courseduration ?? 'Less than 15 minutes')
+                );
+                if (empty($plan['ok'])) {
+                    $topicplanposted = $topics;
+                    $errors['general'] = $plan['error'];
+                } else {
+                $topics = $plan['topics'];
+                $outlineids = $haccgendata->outline_lesson_ids ?? [];
+                if (!is_array($outlineids)) {
+                    $outlineids = [];
+                }
+                if (local_haccgen_word_balance_exhausted()) {
+                    $topicplanposted = $topics;
+                    if (local_haccgen_topics_add_outside_outline($topics, $outlineids)) {
+                        $errors['general'] = get_string('addtopicneedscredits', 'local_haccgen');
+                    } else {
+                        $errors['general'] = get_string('quota_exceeded_body', 'local_haccgen');
+                    }
+                    $errors['quota_exceeded'] = true;
+                } else {
 
                 $job = (object) [
                     'userid' => $USER->id,
@@ -424,6 +454,8 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
 
                 redirect(new moodle_url('/local/haccgen/job.php', ['id' => $job->id]));
                 exit;
+                }
+                }
             } catch (Throwable $e) {
                 $errors['general'] = get_string('invalidtopicorder', 'local_haccgen', $e->getMessage());
             }
@@ -741,81 +773,20 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                             'subdirs' => 0,
                             ];
                             $fs        = get_file_storage();
-                            $userctx   = context_user::instance($USER->id);
                             $coursectx = context_course::instance($courseid);
-                            // 1) Import any draftfile.php links directly into this page.
-                            $draftpattern =
-                            '~draftfile\.php/(\d+)/user/draft/(\d+)(/[^"\']*)?/([^"\'>\s]+)~i';
-
-                            if (preg_match_all($draftpattern, (string) $html, $m, PREG_SET_ORDER)) {
-                                foreach ($m as $hit) {
-                                    $srcctxid = (int) $hit[1];
-                                    $draftid  = (int) $hit[2];
-                                    $filepath = isset($hit[3]) && $hit[3] !== '' ? $hit[3] : '/';
-
-                                    if ($filepath[0] !== '/') {
-                                        $filepath = '/' . $filepath;
-                                    }
-                                    if (substr($filepath, -1) !== '/') {
-                                        $filepath .= '/';
-                                    }
-
-                                    $filename = $hit[4];
-                                    $src = $fs->get_file(
-                                    $srcctxid,
-                                    'user',
-                                    'draft',
-                                    $draftid,
-                                    $filepath,
-                                    $filename
-                                        );
-
-                                    if ($src) {
-                                        if (!$fs->file_exists(
-                                            $cmcontext->id,
-                                            'mod_page',
-                                            'content',
-                                            0,
-                                            '/',
-                                            $filename
-                                            )) {
-                                                $fs->create_file_from_storedfile([
-                                                'contextid' => $cmcontext->id,
-                                                'component' => 'mod_page',
-                                                'filearea' => 'content',
-                                                'itemid' => 0,
-                                                'filepath' => '/',
-                                                'filename' => $filename,
-                                                ], $src);
-                                        }
-
-                                            $full = '~(?<=["\'])https?://[^"\']*draftfile\.php/'
-                                            . $srcctxid . '/user/draft/' . $draftid
-                                            . preg_quote($filepath, '~')
-                                            . preg_quote($filename, '~')
-                                            . '(?:\?[^"\']*)?(?=["\'])~i';
-
-                                            $html = preg_replace(
-                                            $full,
-                                            '@@PLUGINFILE@@/' . $filename,
-                                            $html
-                                                    );
-
-                                                    $log('PAGE.DRAFT_IMPORT.OK', [
-                                                    'filename' => $filename,
-                                                    'from_ctx' => $srcctxid,
-                                                    'draftid' => $draftid,
-                                                    ]);
-                                    } else {
-                                            $log('PAGE.DRAFT_IMPORT.MISS', [
-                                            'ctx' => $srcctxid,
-                                            'draftid' => $draftid,
-                                            'filepath' => $filepath,
-                                            'filename' => $filename,
-                                            ]);
-                                    }
-                                }
-                            }
+                            // Copy draftfile.php and local_haccgen pluginfile URLs into this page.
+                            // Covers slash arguments and draftfile.php?file=%2F... (slasharguments off).
+                            $html = local_haccgen_promote_html_media(
+                                (string)$html,
+                                $cmcontext->id,
+                                'mod_page',
+                                'content',
+                                0,
+                                true,
+                                $coursectx->id,
+                                (int)$courseid,
+                                $draftid
+                            );
                             // 2) Import placeholders (optional improvement).
                             // Try to find a matching file in plugin stash local_haccgen/uploads (itemid = $courseid).
                             // If you emit data-image-filename="actual_name.png", we’ll use that first.
@@ -976,6 +947,9 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
 
                             $quizmoduleid = $DB->get_field('modules', 'id', ['name' => 'quiz'], MUST_EXIST);
                             if (!empty($quizmoduleid)) {
+                                $qcount = count($quizdata['questions'] ?? []);
+                                $marks = outline_helper::extract_quiz_marks($quizdata, $qcount);
+                                $questionmark = $qcount > 0 ? round($marks['total_marks'] / $qcount, 5) : 1.0;
                                 $quizsettings = (object)[
                                 'modulename'           => 'quiz',
                                 'module'               => $quizmoduleid,
@@ -988,8 +962,9 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                                 'intro'                => '<p>' . ($quizdata['instructions'] ?? '') . '</p>',
                                 'introformat'          => FORMAT_HTML,
                                 'preferredbehaviour'   => 'deferredfeedback',
-                                'grade'                => 10,
-                                'sumgrades'            => count($quizdata['questions'] ?? []),
+                                'grade'                => $marks['total_marks'],
+                                'sumgrades'            => $marks['total_marks'],
+                                'attempts'             => $marks['max_attempts'],
                                 'questionsperpage'     => 1,
                                 'timeopen'             => 0,
                                 'timeclose'            => 0,
@@ -1079,7 +1054,7 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                                                 'text' => $qdata['explanation'] ?? '',
                                                 'format' => FORMAT_HTML,
                                                 ];
-                                                $form->defaultmark = 1;
+                                                $form->defaultmark = $questionmark;
                                                 $form->penalty = 0.1;
                                                 $form->single = 1;
                                                 $form->shuffleanswers = 1;
@@ -1133,6 +1108,18 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                                             'quizid' => $quizid,
                                             'saved' => $qsaved,
                                             'skipped' => $qskipped,
+                                            ]);
+                                            if (function_exists('quiz_update_sumgrades')) {
+                                                $quiz = $DB->get_record('quiz', ['id' => $quizid], '*', MUST_EXIST);
+                                                quiz_update_sumgrades($quiz);
+                                            }
+                                            $DB->set_field('quiz', 'grade', $marks['total_marks'], ['id' => $quizid]);
+                                            $DB->set_field('quiz', 'attempts', $marks['max_attempts'], ['id' => $quizid]);
+                                            $log('QUIZ.MARKS_APPLIED', [
+                                                'quizid' => $quizid,
+                                                'total_marks' => $marks['total_marks'],
+                                                'max_attempts' => $marks['max_attempts'],
+                                                'question_mark' => $questionmark,
                                             ]);
                                     } else {
                                             $log('QUIZ.ERROR_NO_CATEGORY', ['contextid' => $quizctx->id]);
@@ -1265,10 +1252,15 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
             $topics = buildtopicsfrommixed($subtopiccontents, $basetopics);
             $log('Initial topics built (pre WYWL injection)', ['topics' => count($topics)]);
         } else if ($step < 3) {
+            if ($step === 2 && local_haccgen_word_balance_exhausted()) {
+                $errors['general'] = get_string('quota_exceeded_body', 'local_haccgen');
+                $errors['quota_exceeded'] = true;
+            } else {
             $nextstep = $step + 1;
             ob_end_clean();
             redirect(new moodle_url('/local/haccgen/manage.php', ['id' => $courseid, 'step' => $nextstep]));
             exit;
+            }
         }
     }
 }
@@ -1309,10 +1301,15 @@ $formdata = [
     'courseduration' => isset($_POST['courseduration'])
         ? clean_param($_POST['courseduration'], PARAM_TEXT)
         : ($haccgendata->courseduration ?? ''),
+    'course_duration_minutes' => local_haccgen_course_duration_minutes(
+        (string) (isset($_POST['courseduration'])
+            ? clean_param($_POST['courseduration'], PARAM_TEXT)
+            : ($haccgendata->courseduration ?? ''))
+    ),
     'coursesummary' => isset($_POST['coursesummary'])
         ? clean_param($_POST['coursesummary'], PARAM_ALPHA)
         : ($haccgendata->coursesummary ?? 'no'),
-    'description' => $haccgendata->description ?? '',
+    'description' => local_haccgen_strip_lang_prompt((string) ($haccgendata->description ?? '')),
     'generationtype' => $haccgendata->generationtype ?? 'ai',
     'pdfuploaded' => $haccgendata->pdf_file ?? '',
     'currentstep' => $step,
@@ -1341,8 +1338,13 @@ $formdata = [
     'contenteditor_itemid'      => $contenteditordraftitemid,
     'sesskey'                   => sesskey(),
 
-];
-if ($step == 3) {
+] + local_haccgen_minute_allowance_template($minuteallowance = local_haccgen_course_minute_allowance());
+local_haccgen_apply_duration_formdata($formdata, $minuteallowance);
+if ($step == 3 && !empty($topicplanposted) && is_array($topicplanposted)) {
+    $coursesummarychoice = $haccgendata->coursesummary ?? 'no';
+    $formdata['topics'] = local_haccgen_format_outline_topics($topicplanposted, $coursesummarychoice);
+    $formdata['has_topics'] = !empty($formdata['topics']);
+} else if ($step == 3) {
     $data = new stdClass();
     $data->coursename = $haccgendata->TOPICTITLE ?? '';
     $data->targetaudience = $haccgendata->targetaudience ?? '';
@@ -1371,24 +1373,23 @@ if ($step == 3) {
     // Validate allowed values.
     $validlevels = ['Beginner', 'Intermediate', 'Advanced'];
     $validtones = ['Conversational', 'Professional', 'Friendly', 'Technical', 'Formal', 'Engaging'];
-    $validdurations = [
-        'Less than 15 minutes',
-        'Less than 30 minutes',
-        'Less than 60 minutes',
-        'Less than 90 minutes',
-        'Less than 120 minutes',
-    ];
     $validlanguages = ['English', 'Hindi'];
     if (!in_array($data->levelofunderstanding, $validlevels)) {
         $formdata['errors']['general'] = get_string('invalidparam', 'local_haccgen', 'level of understanding');
     } else if (!in_array($data->toneofnarrative, $validtones)) {
         $formdata['errors']['general'] = get_string('invalidparam', 'local_haccgen', 'tone of narrative');
-    } else if (!in_array($data->courseduration, $validdurations)) {
+    } else if (!local_haccgen_is_allowed_course_duration((string) $data->courseduration, local_haccgen_course_minute_allowance())) {
         $formdata['errors']['general'] = get_string('invalidparam', 'local_haccgen', 'course duration');
     } else if (!in_array($data->courselanguage, $validlanguages)) {
         $formdata['errors']['general'] = get_string('invalidparam', 'local_haccgen', 'language');
     } else if ($data->numberoftopics < 2 || $data->numberoftopics > 10) {
         $formdata['errors']['general'] = get_string('invalidparam', 'local_haccgen', 'number of topics');
+    }
+    if (empty($formdata['errors']) && local_haccgen_word_balance_exhausted()) {
+        $formdata['errors']['general'] = get_string('quota_exceeded_body', 'local_haccgen');
+        $formdata['quota_exceeded'] = true;
+        $formdata['has_topics'] = false;
+        $formdata['topics'] = [];
     }
     if (empty($formdata['errors'])) {
         try {
@@ -1432,6 +1433,8 @@ if ($step == 3) {
                     $coursesummarychoice
                 );
             }, array_keys($subtopics), $subtopics);
+            $haccgendata->outline_lesson_ids = local_haccgen_outline_lesson_ids($formdata['topics']);
+            \local_haccgen\session_store::set('haccgen_data', $haccgendata);
 
             $formdata['has_topics'] = true;
         } catch (moodle_exception $e) {
@@ -1832,10 +1835,17 @@ $formdata['labels'] = $labels;
 $formdata['activelang'] = $lang;
 $formdata['sesskey'] = sesskey();
 
+if (!empty($formdata['errors']['quota_exceeded'])) {
+    $formdata['quota_exceeded'] = true;
+}
 if (!empty($formdata['errors']['general']) && empty($formdata['quota_exceeded'])) {
     if (local_haccgen_is_quota_exceeded_message((string)$formdata['errors']['general'])) {
         $formdata['quota_exceeded'] = true;
     }
+}
+$formdata['can_add_topics'] = empty($formdata['quota_exceeded']) && !local_haccgen_word_balance_exhausted();
+if (!$formdata['can_add_topics'] && $step == 3 && empty($formdata['quota_exceeded'])) {
+    $formdata['add_topic_blocked_message'] = get_string('addtopicneedscredits', 'local_haccgen');
 }
 
 echo $OUTPUT->header();

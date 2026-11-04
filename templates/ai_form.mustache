@@ -75,7 +75,7 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                                 <div id="tag-container-ai" class="tag-container"></div>
                                 <input type="text" id="tag-input-ai" class="form-control tag-input modern-input" placeholder="{{#str}}placeholder_tags, local_haccgen{{/str}}">
                             </div>
-                            <input type="hidden" name="targetaudience" id="targetaudience-hidden-ai">
+                            <input type="hidden" name="targetaudience" id="targetaudience-hidden-ai" value="{{targetaudience}}">
                             {{#errors.targetaudience}}<span class="error">{{errors.targetaudience}}</span>{{/errors.targetaudience}}
                         </div>
                         <div class="form-group">
@@ -110,7 +110,7 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                                 <div id="tag-container-uploaded" class="tag-container"></div>
                                 <input type="text" id="tag-input-uploaded" class="form-control tag-input modern-input" placeholder="Type and press Enter, comma, or click outside">
                             </div>
-                            <input type="hidden" name="targetaudience_uploaded" id="targetaudience-hidden-uploaded">
+                            <input type="hidden" name="targetaudience_uploaded" id="targetaudience-hidden-uploaded" value="{{targetaudience}}">
                             {{#errors.targetaudience_uploaded}}<span class="error">{{errors.targetaudience_uploaded}}</span>{{/errors.targetaudience_uploaded}}
                         </div>
                         <div class="form-group">
@@ -186,37 +186,35 @@ Source: PostScript::ISOLatin1Encoding (Perl)
   <!-- Hidden field so selection is included on submit -->
   <input type="hidden" name="activelang" id="active-lang">
   <!-- Optional: live preview of the prompt -->
-  <div class="form-text mt-2" id="lang-prompt" style="white-space:pre-wrap;"></div>
+  <div class="form-text mt-2" id="lang-prompt" hidden></div>
 </div>
             <!-- Preview Card -->
             <div class="card preview-card">
-                <div class="card border-0 p-4 mb-4" style="background-color: #fff; border-radius: 12px; width:400px">
-                    <div style="margin-bottom: 2rem;">
-                        <div style="display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: #6c757d; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 12px;">
+                <div class="preview-card-body">
+                    <div>
+                        <div class="preview-card-heading">
                             <i class="fa fa-eye" aria-hidden="true"></i>
                             <span>{{#str}}previewtitle, local_haccgen{{/str}}</span>
                         </div>
 
-                        <h4 style="margin: 0 0 1rem 0; font-weight: 600;" id="preview-title">{{TOPICTITLE}}</h4>
+                        <h4 id="preview-title">{{TOPICTITLE}}</h4>
 
-                        <div style="display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 1rem;">
-                            <span style="color: #6c757d; margin-right: 0.5rem;">{{#str}}audience, local_haccgen{{/str}}</span>
+                        <div class="preview-audience-row">
+                            <span class="preview-audience-label">{{#str}}audience, local_haccgen{{/str}}</span>
+                            <span id="preview-audience-chips">
                             {{#audiencetags}}
-                                <span style="background-color: #e0e0e0; border-radius: 20px; padding: 4px 12px; font-size: 0.85rem; margin-right: 8px; margin-bottom: 6px;">
-                                    {{.}}
-                                </span>
+                                <span class="preview-audience-chip">{{.}}</span>
                             {{/audiencetags}}
+                            </span>
                         </div>
 
-                        <p style="color: #555; font-size: 0.95rem;" id="preview-audience">
+                        <p id="preview-audience">
                             {{#str}}courseisfor, local_haccgen, {"title": "{{TOPICTITLE}}", "audience": "{{targetaudience}}"}{{/str}}
                         </p>
 
-                        {{#description}}
-                        <p id="preview-description" style="color: #666; font-size: 0.9rem;">
+                        <p id="preview-description" {{^description}}style="display:none"{{/description}}>
                             <strong>{{#str}}descriptionlabel, local_haccgen{{/str}}</strong> <span id="preview-description-value">{{description}}</span>
                         </p>
-                        {{/description}}
 
                         {{#pdfuploaded}}
                         <p id="preview-pdf" style="color: #666; font-size: 0.9rem;">
@@ -281,7 +279,7 @@ body {
     width: 25px;
     height: 25px;
     border-radius: 50%;
-    background: #0069cc;
+    background: #e0e0e0;
     color: #666;
     display: flex;
     align-items: center;
@@ -360,28 +358,70 @@ body {
 /* Card Styling (Preview) */
 .preview-card {
     border: 1px solid #ddd;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #ffffff;
-    margin-top: 40px;
-    width: 400px;
-    height: 250px;
+    margin-top: 16px;
+    width: 100%;
+    height: auto;
+    overflow: hidden;
+}
+
+.preview-card-body {
+    padding: 20px 22px 16px;
+}
+
+.preview-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: #6c757d;
+    border-bottom: 1px solid #e6e6e6;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+}
+
+.preview-audience-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.preview-audience-label {
+    color: #6c757d;
+}
+
+.preview-audience-chip {
+    background-color: #e8e8e8;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.85rem;
+    line-height: 1.4;
 }
 
 #preview-title {
-    color: #333;
+    color: #222;
     font-size: 1.6rem;
-    margin-bottom: 15px;
-    font-weight: 500;
+    margin: 0 0 14px 0;
+    font-weight: 600;
     font-family: 'Roboto', sans-serif;
-    animation: slideIn 0.5s ease;
+    line-height: 1.25;
 }
 
 #preview-audience, #preview-description, #preview-pdf {
     font-style: italic;
-    color: #666;
-    font-size: 1.1rem;
+    color: #555;
+    font-size: 0.95rem;
+    line-height: 1.45;
     font-family: 'Roboto', sans-serif;
-    animation: slideIn 0.5s ease 0.2s;
+    margin: 0 0 10px 0;
+}
+
+#preview-description strong {
+    font-style: normal;
+    color: #333;
 }
 
 /* Radio Button Styling */

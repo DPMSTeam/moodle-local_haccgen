@@ -342,6 +342,7 @@ class local_haccgen_api {
                 'title' => $topic['title'],
                 'description' => $topic['description'] ?? '',
                 'estimated_duration' => $topic['estimated_duration'] ?? 'Less than 15 minutes',
+                'is_course_summary' => !empty($topic['is_course_summary']) || !empty($topic['is_summary']),
                 'learning_objectives' => array_values(
                     array_filter(
                         array_map(

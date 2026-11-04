@@ -73,12 +73,91 @@ class outline_helper {
             $title = $fallbacktitle !== '' ? $fallbacktitle : 'Quiz';
         }
 
-        return [
+        $out = [
             'type' => 'quiz',
             'quiz_title' => $title,
             'title' => $title,
             'instructions' => (string)($in['instructions'] ?? ''),
             'questions' => $outq,
+        ];
+        if (isset($in['total_marks']) && is_numeric($in['total_marks'])) {
+            $out['total_marks'] = (float)$in['total_marks'];
+        }
+        if (array_key_exists('max_attempts', $in) && $in['max_attempts'] !== '' && $in['max_attempts'] !== null) {
+            $attempts = self::normalize_max_attempts($in['max_attempts'], false);
+            $out['max_attempts'] = $attempts !== null ? $attempts : $in['max_attempts'];
+        }
+        return $out;
+    }
+
+    /**
+     * Compact quiz fields for payload and quiz_data storage.
+     *
+     * @param array $quiz Normalized quiz.
+     * @return array
+     */
+    public static function quiz_storage_fields(array $quiz): array {
+        $out = [
+            'quiz_title' => (string)($quiz['quiz_title'] ?? $quiz['title'] ?? ''),
+            'instructions' => (string)($quiz['instructions'] ?? ''),
+            'questions' => $quiz['questions'] ?? [],
+        ];
+        if (isset($quiz['total_marks']) && is_numeric($quiz['total_marks'])) {
+            $out['total_marks'] = (float)$quiz['total_marks'];
+        }
+        if (array_key_exists('max_attempts', $quiz) && $quiz['max_attempts'] !== '' && $quiz['max_attempts'] !== null) {
+            $attempts = self::normalize_max_attempts($quiz['max_attempts'], false);
+            $out['max_attempts'] = $attempts !== null ? $attempts : $quiz['max_attempts'];
+        }
+        return $out;
+    }
+
+    /**
+     * Normalize max attempts for a quiz.
+     *
+     * Missing or empty returns 1 when $defaultonmissing is true, otherwise null.
+     * Invalid values always return null.
+     *
+     * @param mixed $value Raw attempt count.
+     * @param bool $defaultonmissing Use 1 when the value is missing.
+     * @return int|null
+     */
+    public static function normalize_max_attempts($value, bool $defaultonmissing = true): ?int {
+        if ($value === null || $value === '') {
+            return $defaultonmissing ? 1 : null;
+        }
+        if (is_bool($value) || is_array($value) || !is_numeric($value)) {
+            return null;
+        }
+        $asfloat = (float)$value;
+        $asint = (int)$value;
+        if ($asint < 1 || abs($asfloat - $asint) > 0.0001) {
+            return null;
+        }
+        return $asint;
+    }
+
+    /**
+     * Total marks and max attempts for the Moodle quiz activity.
+     *
+     * Per-question marks are total marks divided by the question count.
+     *
+     * @param array $in Quiz payload.
+     * @param int $questioncount Number of questions.
+     * @return array{total_marks:float,max_attempts:int}
+     */
+    public static function extract_quiz_marks(array $in, int $questioncount = 0): array {
+        $total = (isset($in['total_marks']) && is_numeric($in['total_marks'])) ? (float)$in['total_marks'] : 0.0;
+        if ($total <= 0) {
+            $total = $questioncount > 0 ? (float)$questioncount : 10.0;
+        }
+        $attempts = self::normalize_max_attempts($in['max_attempts'] ?? null, true);
+        if ($attempts === null) {
+            $attempts = 1;
+        }
+        return [
+            'total_marks' => $total,
+            'max_attempts' => $attempts,
         ];
     }
 
@@ -156,11 +235,7 @@ class outline_helper {
                     continue;
                 }
                 $topic['subtopics'][] = $quiz;
-                $quizdata = [
-                    'quiz_title' => $quiz['quiz_title'],
-                    'instructions' => $quiz['instructions'],
-                    'questions' => $quiz['questions'],
-                ];
+                $quizdata = self::quiz_storage_fields($quiz);
                 continue;
             }
 
@@ -190,11 +265,7 @@ class outline_helper {
             $quiz = self::normalize_quiz_data($legacyquiz, $title);
             if ($quiz) {
                 $topic['subtopics'][] = $quiz;
-                $quizdata = [
-                    'quiz_title' => $quiz['quiz_title'],
-                    'instructions' => $quiz['instructions'],
-                    'questions' => $quiz['questions'],
-                ];
+                $quizdata = self::quiz_storage_fields($quiz);
             }
         }
 
@@ -228,11 +299,7 @@ class outline_helper {
                 $quizseen = true;
                 $sequence[] = [
                     'type' => 'quiz',
-                    'quiz_data' => [
-                        'quiz_title' => $quiz['quiz_title'],
-                        'instructions' => $quiz['instructions'],
-                        'questions' => $quiz['questions'],
-                    ],
+                    'quiz_data' => self::quiz_storage_fields($quiz),
                 ];
                 continue;
             }
@@ -248,11 +315,7 @@ class outline_helper {
             if ($quiz) {
                 $sequence[] = [
                     'type' => 'quiz',
-                    'quiz_data' => [
-                        'quiz_title' => $quiz['quiz_title'],
-                        'instructions' => $quiz['instructions'],
-                        'questions' => $quiz['questions'],
-                    ],
+                    'quiz_data' => self::quiz_storage_fields($quiz),
                 ];
             }
         }

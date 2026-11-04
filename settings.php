@@ -63,17 +63,10 @@ if ($hassiteconfig) {
             $limit = (int)($status['usage_limit'] ?? 0);
             $used = (int)($status['usage_used'] ?? 0);
 
-            if ($limit > 0) {
-                $label = get_string('settings_words_used_limited', 'local_haccgen', (object)[
-                    'used' => number_format($used),
-                    'limit' => number_format($limit),
-                ]);
-            } else {
-                $label = get_string('settings_words_used_unlimited', 'local_haccgen', (object)[
-                    'used' => number_format($used),
-                    'limit' => number_format($limit),
-                ]);
-            }
+            $label = get_string('settings_words_used_limited', 'local_haccgen', (object)[
+                'used' => number_format($used),
+                'limit' => number_format($limit),
+            ]);
 
             $usagehtml =
                 '<div style="background:#e5e7eb;border:1px solid #dce3ea;' .

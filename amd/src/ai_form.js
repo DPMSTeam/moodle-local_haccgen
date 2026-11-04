@@ -48,11 +48,20 @@ export const init = () => {
         return `${line1}\n${line2}\n${line3}`;
     };
     const stripLangPrompt = (text) => {
-        if (!text){
+        if (!text) {
             return '';
         }
-        return text
-            .replace(/\s*\[AI Language\]:[^\n]*(?:\n[^\n]*)?/gi, '')
+        const withoutBlock = text.replace(
+            /\s*\[AI Language\]:[^\n]*\n\s*Please generate all content in[^\n]*\n\s*examples, UI labels, and tone accordingly\.?\s*/gi,
+            '\n'
+        );
+        return withoutBlock
+            .split(/\n+/)
+            .map((line) => line.trim())
+            .filter((line) => line
+                && !/^examples, UI labels, and tone accordingly\.?$/i.test(line)
+                && !/^Please generate all content in .+, and localize terminology,?$/i.test(line))
+            .join('\n\n')
             .trim();
     };
 
@@ -271,6 +280,29 @@ export const init = () => {
         updateTagsUploaded();
     }
 
+    const renderPreviewAudience = (title, audience) => {
+        const chips = document.getElementById('preview-audience-chips');
+        if (chips) {
+            chips.replaceChildren();
+            audience.split(',').map((tag) => tag.trim()).filter(Boolean).forEach((tag) => {
+                const chip = document.createElement('span');
+                chip.className = 'preview-audience-chip';
+                chip.textContent = tag;
+                chips.appendChild(chip);
+            });
+        }
+        if (!previewAudience) {
+            return;
+        }
+        if (title && audience) {
+            previewAudience.textContent = `This "${title}" course is designed for ${audience}.`;
+            previewAudience.style.display = '';
+        } else {
+            previewAudience.textContent = '';
+            previewAudience.style.display = 'none';
+        }
+    };
+
     const updatePreview = (mode) => {
         let title = '';
         let audience = '';
@@ -279,14 +311,12 @@ export const init = () => {
         if (mode === 'ai') {
             title = TOPICTITLEInputAI ? TOPICTITLEInputAI.value.trim() : '';
             audience = tagsAI.join(', ');
-            description = descriptionInputAI ? descriptionInputAI.value.trim() : '';
+            description = stripLangPrompt(descriptionInputAI ? descriptionInputAI.value.trim() : '');
 
             if (previewTitle){
-                previewTitle.textContent = title || 'TOPIC TITLE';
+                previewTitle.textContent = title || '';
             }
-            if (previewAudience) {
-                previewAudience.textContent = `This course is on ${title || 'TOPIC TITLE'} with ${audience || 'Target Audience'}.`;
-            }
+            renderPreviewAudience(title, audience);
             if (previewDescription) {
                 previewDescription.style.display = description ? 'block' : 'none';
                 if (previewDescriptionValue){
@@ -299,15 +329,13 @@ export const init = () => {
         } else {
             title = TOPICTITLEInputUploaded ? TOPICTITLEInputUploaded.value.trim() : '';
             audience = tagsUploaded.join(', ');
-            description = descriptionInputUploaded ? descriptionInputUploaded.value.trim() : '';
+            description = stripLangPrompt(descriptionInputUploaded ? descriptionInputUploaded.value.trim() : '');
             const pdfFile = pdfInput && pdfInput.files && pdfInput.files[0];
 
             if (previewTitle){
-                previewTitle.textContent = title || 'TOPIC TITLE';
+                previewTitle.textContent = title || '';
             }
-            if (previewAudience) {
-                previewAudience.textContent = `This course is on ${title || 'TOPIC TITLE'} with ${audience || 'Target Audience'}.`;
-            }
+            renderPreviewAudience(title, audience);
             if (previewDescription) {
                 previewDescription.style.display = description ? 'block' : 'none';
                 if (previewDescriptionValue){

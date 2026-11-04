@@ -123,3 +123,11 @@ $string['toneofnarrative_help'] = 'Kontenu na ka kɛnɛya yera.';
 $string['topics'] = 'Tèmanna';
 $string['upload_error'] = 'Fayila bɔ ka kɛnɛya wa .';
 $string['upload_pdf'] = 'PDF bɔ';
+
+$string['quiz_editor_title'] = 'Quiz Editor';
+$string['quiz_configure_grading'] = 'Configure Grading';
+$string['quiz_add_question'] = 'Add Question';
+$string['quiz_save'] = 'Save Quiz';
+$string['quizgrading_modal_help'] = 'Total marks become the Moodle quiz grade. Each question is worth total marks divided by the number of questions. Number of attempts is how many times a learner may submit this quiz.';
+$string['quizgrading_attempts'] = 'Number of attempts';
+$string['quizgrading_attempts_help'] = 'Learners may retry this quiz until this limit.';

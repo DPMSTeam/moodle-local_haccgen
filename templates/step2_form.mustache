@@ -58,13 +58,9 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                         </div>
                         <select name="courseduration" id="courseduration" class="form-control modern-input" required>
                             <option value="" disabled {{^has_courseduration}}selected{{/has_courseduration}}>{{#str}}select_duration, local_haccgen{{/str}}</option>
-                            <option value="Less than 15 minutes" {{#is_duration_15minutes}}selected{{/is_duration_15minutes}}>{{#str}}duration_15minutes, local_haccgen{{/str}}</option>
-                            <option value="Less than 30 minutes" {{#is_duration_30minutes}}selected{{/is_duration_30minutes}}>{{#str}}duration_30minutes, local_haccgen{{/str}}</option>
-                          <option value="Less than 60 minutes" {{#is_duration_60minutes}}selected{{/is_duration_60minutes}}>{{#str}}duration_60minutes, local_haccgen{{/str}}</option>
-                        <option value="Less than 90 minutes" {{#is_duration_90minutes}}selected{{/is_duration_90minutes}}>{{#str}}duration_90minutes, local_haccgen{{/str}}</option>
-                <option value="Less than 120 minutes" {{#is_duration_120minutes}}selected{{/is_duration_120minutes}}>{{#str}}duration_120minutes, local_haccgen{{/str}}</option>
-
-
+                            {{#duration_options}}
+                            <option value="{{value}}" {{#disabled}}disabled{{/disabled}} {{#selected}}selected{{/selected}}>{{label}}</option>
+                            {{/duration_options}}
                         </select>
                         {{#errors.courseduration}}<span class="error">{{errors.courseduration}}</span>{{/errors.courseduration}}
                     </div>
@@ -118,10 +114,10 @@ Source: PostScript::ISOLatin1Encoding (Perl)
                     <span class="step-label">{{#str}}review, local_haccgen{{/str}}</span>
                 </div>
                 <div class="step-connector {{#stepstates.is_connector3_active}}connector-active{{/stepstates.is_connector3_active}}"></div>
-                 <div class="step {{#stepstates.is_step4_active}}step-active{{/stepstates.is_step4_active}}" data-tooltip="Finalize">
-                 <span class="step-circle {{#stepstates.is_step4_active}}step-circle-active{{/stepstates.is_step4_active}}"></span>
-                 <span class="step-label">{{#str}}finalize, local_haccgen{{/str}}</span>
-    </div>
+                <div class="step {{#stepstates.is_step4_active}}step-active{{/stepstates.is_step4_active}}" data-tooltip="Finalize">
+                    <span class="step-circle {{#stepstates.is_step4_active}}step-circle-active{{/stepstates.is_step4_active}}"></span>
+                    <span class="step-label">{{#str}}finalize, local_haccgen{{/str}}</span>
+                </div>
             </div>
             <div class="card preview-card">
                 <div class="card border-0 p-4" style="background-color: #fff; border-radius: 12px; width: 100%">
@@ -208,7 +204,7 @@ body {
     width: 25px;
     height: 25px;
     border-radius: 50%;
-    background: #0069cc;
+    background: #e0e0e0;
     color: #666;
     display: flex;
     align-items: center;

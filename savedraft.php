@@ -299,6 +299,8 @@ foreach ($payload['topics'] as $tidx => $t) {
     }
 }
 
+$kbase = local_haccgen_promote_topics_media($kbase, (int)$courseid);
+
 $log('payload.normalized.summary', [
     'topics' => count($kbase),
     'topics_with_quiz' => count($quizbytitle),

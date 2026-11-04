@@ -39,21 +39,37 @@ This file is part of Moodle
                             <i class="fas fa-folder-open"></i>
                             <span class="menu-topic-title">{{title}}</span>
                             <div class="menu-topic-actions">
+                                <div class="menu-add-wrap">
+                                    <span class="menu-add-item" title="Add page or quiz" role="button" aria-haspopup="true" aria-expanded="false">
+                                        <i class="fas fa-plus"></i>
+                                    </span>
+                                    <div class="menu-add-dropdown" role="menu">
+                                        <button type="button" class="menu-add-page" role="menuitem">
+                                            <i class="fas fa-file-alt"></i> Add page
+                                        </button>
+                                        <button type="button" class="menu-add-quiz" role="menuitem">
+                                            <i class="fas fa-question-circle"></i> Add quiz
+                                        </button>
+                                    </div>
+                                </div>
                                 <span class="move-four-direction move-topic" title="Move Topic (Drag to reposition)"><i class="fas fa-arrows-up-down-left-right"></i></span>
                                 <span class="menu-rename-topic" title="Rename Topic"><i class="fas fa-edit"></i></span>
                                 <span class="menu-delete-topic" title="Delete Topic"><i class="fas fa-trash-alt"></i></span>
-                                
                             </div>
                         </div>
                         <div class="menu-subtopics-list">
                             {{#outline_items}}
                             {{#is_quiz}}
-                            <div class="menu-subtopic-item" data-quiz-title="{{{quiz_title}}}" data-type="quiz" data-quiz-id="{{quiz_id}}" data-original-title="{{{quiz_title}}}">
-                                <i class="fas fa-question-circle"></i>
-                                <span class="menu-subtopic-title">📝 {{quiz_title}}</span>
+                            <div class="menu-subtopic-item menu-quiz-item" data-quiz-title="{{{quiz_title}}}" data-type="quiz" data-quiz-id="{{quiz_id}}" data-original-title="{{{quiz_title}}}">
+                                <i class="fas fa-question-circle quiz-icon"></i>
+                                <div class="menu-subtopic-text">
+                                    <span class="menu-subtopic-title">{{quiz_title}}</span>
+                                    <span class="quiz-menu-meta"></span>
+                                </div>
+                                <span class="quiz-marks-badge"></span>
                                 <div class="menu-subtopic-actions">
                                     <span class="move-four-direction move-quiz" title="Move Quiz (Drag within topic)"><i class="fas fa-arrows-up-down-left-right"></i></span>
-                                    <span class="menu-rename-quiz" title="Rename Quiz"><i class="fas fa-edit"></i></span>
+                                    <span class="menu-rename-quiz" title="Edit Quiz & Grading"><i class="fas fa-edit"></i></span>
                                     <span class="menu-delete-subtopic" title="Delete"><i class="fas fa-trash-alt"></i></span>
                                 </div>
                             </div>
@@ -75,6 +91,12 @@ This file is part of Moodle
                     {{/topics_for_menu}}
                 </div>
             </div>
+        </div>
+
+        <div class="menu-add-section-bar">
+            <button type="button" class="menu-add-section-btn" id="add-section-btn">
+                <i class="fas fa-plus-circle"></i> Add section
+            </button>
         </div>
         
         <div class="menu-footer">
@@ -109,17 +131,31 @@ This file is part of Moodle
                 </div>
 
                 <div id="quiz-display" class="quiz-preview-wrapper d-none">
-                    <h6><i class="fas fa-question-circle"></i> Quiz Preview</h6>
+                    <div class="quiz-editor-toolbar">
+                        <div class="quiz-toolbar-left">
+                            <h6><i class="fas fa-question-circle"></i> {{#str}}quiz_editor_title, local_haccgen{{/str}}</h6>
+                            <span id="quiz-editor-subtitle" class="quiz-editor-subtitle"></span>
+                        </div>
+                        <div class="quiz-toolbar-actions">
+                            <button type="button" id="quiz-config-grading-btn" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-sliders-h"></i> {{#str}}quiz_configure_grading, local_haccgen{{/str}}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" id="add-new-quiz-btn">
+                                <i class="fas fa-plus-circle"></i> {{#str}}quiz_add_question, local_haccgen{{/str}}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-success" id="save-quiz-btn">
+                                <i class="fas fa-save"></i> {{#str}}quiz_save, local_haccgen{{/str}}
+                            </button>
+                        </div>
+                    </div>
+                    <div id="quiz-stats-bar" class="quiz-stats-bar"></div>
                     <div id="quiz-content"></div>
-                    <button type="button" class="btn btn-primary mt-3" id="add-new-quiz-btn">
-                        <i class="fas fa-plus-circle"></i> Add Question Manually
-                    </button>
                 </div>
 
                 <!-- Save buttons -->
-                <div class="button-group mt-4">
+                <div class="button-group">
                     <div class="d-flex gap-2 flex-wrap">
-                        <a href="{{cancelurl}}" class="btn modern-btn modern-btn-secondary">Cancel</a>
+                        <a href="{{cancelurl}}" class="btn modern-btn modern-btn-secondary" id="step4-cancel-btn">Cancel</a>
                         <button type="submit" class="btn modern-btn modern-btn-primary" id="save-create-btn">Save & Create</button>
                         <button type="submit" name="savedraft" value="1" class="btn modern-btn modern-btn-secondary" id="savedraft-btn">Save Draft</button>
                     </div>
@@ -139,6 +175,20 @@ This file is part of Moodle
         <div class="rename-modal-body">
             <label for="newNameInput">New Name:</label>
             <input type="text" id="newNameInput" class="form-control" placeholder="Enter new name">
+            <div class="edit-quiz-body-remark" id="quiz-marks-fields" style="display: none;">
+                <p class="small text-muted mb-2">{{#str}}quizgrading_modal_help, local_haccgen{{/str}}</p>
+                <div class="quiz-marks-grid">
+                    <div class="quiz-marks-field">
+                        <label for="quizTotalMarksInput">Total marks</label>
+                        <input type="number" id="quizTotalMarksInput" class="form-control" min="1" step="1" inputmode="numeric" placeholder="e.g. 10">
+                    </div>
+                    <div class="quiz-marks-field">
+                        <label for="quizMaxAttemptsInput">{{#str}}quizgrading_attempts, local_haccgen{{/str}}</label>
+                        <input type="number" id="quizMaxAttemptsInput" class="form-control" min="1" step="1" inputmode="numeric" placeholder="e.g. 3" value="1" title="{{#str}}quizgrading_attempts_help, local_haccgen{{/str}}">
+                    </div>
+                </div>
+                <div id="quiz-marks-preview" class="quiz-marks-preview small mt-2"></div>
+            </div>
         </div>
         <div class="rename-modal-footer">
             <button class="btn modern-btn modern-btn-secondary" id="renameCancelBtn">Cancel</button>
@@ -185,7 +235,7 @@ This file is part of Moodle
 /* ============================================================
    COMPLETE WORKING CODE WITH FOUR-DIRECTION DRAG AND DROP
    - Single four-direction arrow icon for repositioning (drag & drop)
-   - No Add Page or Add Quiz buttons - content cannot be added
+   - Add section, add page, and add quiz from the side menu
    - Scope-restricted repositioning (topics globally, items within topics)
    ============================================================ */
 
@@ -247,11 +297,7 @@ function setTopicQuizData(topic, quizObj) {
         delete topic.quiz_included;
         return;
     }
-    topic.quiz_data = {
-        quiz_title: quizObj.quiz_title,
-        instructions: quizObj.instructions || '',
-        questions: quizObj.questions || [],
-    };
+    topic.quiz_data = packQuizRecord(quizObj.quiz_title, quizObj);
     topic.quiz_included = 1;
 }
 
@@ -265,6 +311,284 @@ function countTopicQuizzes(topic) {
 
 function countTopicPages(topic) {
     return (topic.subtopics || []).filter((s) => !isQuizSubtopicItem(s)).length;
+}
+
+const DEFAULT_QUIZ_ATTEMPTS = 1;
+const DEFAULT_QUIZ_MARKS = 10;
+
+function copyQuizMarks(src, dest) {
+    if (!src || !dest) return dest;
+    if (src.total_marks != null && src.total_marks !== '') {
+        dest.total_marks = Number(src.total_marks);
+        dest.marks_configured = true;
+    }
+    if (src.max_attempts != null && src.max_attempts !== '') {
+        const n = parseInt(src.max_attempts, 10);
+        if (Number.isFinite(n) && n >= 1) {
+            dest.max_attempts = n;
+        }
+    }
+    if (src.marks_configured) {
+        dest.marks_configured = true;
+    }
+    return dest;
+}
+
+function packQuizRecord(title, src) {
+    const out = copyQuizMarks(src, {
+        quiz_title: title,
+        instructions: src?.instructions || '',
+        questions: Array.isArray(src?.questions) ? src.questions : []
+    });
+    if (src?.marks_configured) {
+        out.marks_configured = true;
+    }
+    return out;
+}
+
+function quizMarksConfigured(qdata) {
+    if (!qdata) return false;
+    if (qdata.marks_configured) return true;
+    return qdata.total_marks != null && qdata.total_marks !== '';
+}
+
+function perQuestionMarks(total, qcount) {
+    if (!total || total <= 0 || !qcount || qcount <= 0) return null;
+    return Math.round((total / qcount) * 100) / 100;
+}
+
+function resolveQuizMarksFromData(qdata) {
+    const qcount = Array.isArray(qdata?.questions) ? qdata.questions.length : 0;
+    const configured = quizMarksConfigured(qdata);
+    const total = configured ? Number(qdata.total_marks) : null;
+    let attempts = DEFAULT_QUIZ_ATTEMPTS;
+    if (qdata?.max_attempts != null && qdata.max_attempts !== '') {
+        const n = parseInt(qdata.max_attempts, 10);
+        if (Number.isFinite(n) && n >= 1) {
+            attempts = n;
+        }
+    }
+    return { configured, total, attempts, qcount, perQuestion: perQuestionMarks(total, qcount) };
+}
+
+function defaultQuizMarksFor(qdata) {
+    const qcount = Array.isArray(qdata?.questions) ? qdata.questions.length : 0;
+    return qcount > 0 ? qcount : DEFAULT_QUIZ_MARKS;
+}
+
+function persistQuizMarks(title, total, attempts) {
+    if (!title) return;
+    if (!quizContents[title]) {
+        quizContents[title] = { quiz_title: title, instructions: '', questions: [] };
+    }
+    const maxAttempts = Math.max(1, parseInt(attempts, 10) || 1);
+    quizContents[title].total_marks = total;
+    quizContents[title].max_attempts = maxAttempts;
+    quizContents[title].marks_configured = true;
+    (currentTopicsData || []).forEach(topic => {
+        (topic.subtopics || []).forEach(sub => {
+            if (isQuizSubtopicItem(sub) && (sub.quiz_title === title || sub.title === title)) {
+                sub.total_marks = total;
+                sub.max_attempts = maxAttempts;
+                sub.marks_configured = true;
+            }
+        });
+        const topicQuiz = getTopicQuizList(topic).find(q => q.quiz_title === title);
+        if (topicQuiz) {
+            topicQuiz.total_marks = total;
+            topicQuiz.max_attempts = maxAttempts;
+            topicQuiz.marks_configured = true;
+            setTopicQuizData(topic, topicQuiz);
+        }
+    });
+    updateQuizMenuBadges();
+    if (currentQuizTitle === title) {
+        renderQuizStatsBar(title);
+    }
+}
+
+function ensureQuizDefaults(title) {
+    if (!title) return;
+    if (!quizContents[title]) {
+        quizContents[title] = { quiz_title: title, instructions: '', questions: [] };
+    }
+    const dest = quizContents[title];
+    const configured = quizMarksConfigured(dest);
+    const total = configured && dest.total_marks != null && dest.total_marks !== ''
+        ? Number(dest.total_marks)
+        : defaultQuizMarksFor(dest);
+    let attempts = DEFAULT_QUIZ_ATTEMPTS;
+    if (dest.max_attempts != null && dest.max_attempts !== '') {
+        const n = parseInt(dest.max_attempts, 10);
+        if (Number.isFinite(n) && n >= 1) {
+            attempts = n;
+        }
+    }
+    persistQuizMarks(title, total, attempts);
+}
+
+function applyDefaultConfigToAllQuizzes() {
+    const titles = new Set(Object.keys(quizContents || {}));
+    document.querySelectorAll('.menu-subtopic-item[data-type="quiz"]').forEach(item => {
+        const title = item.getAttribute('data-quiz-title');
+        if (title) titles.add(title);
+    });
+    titles.forEach(title => ensureQuizDefaults(title));
+}
+
+function seedQuizContentsFromTopics() {
+    (currentTopicsData || []).forEach(topic => {
+        (topic.subtopics || []).forEach(sub => {
+            if (!isQuizSubtopicItem(sub)) return;
+            const title = sub.quiz_title || sub.title;
+            if (!title) return;
+            if (!quizContents[title] || !(quizContents[title].questions || []).length) {
+                quizContents[title] = packQuizRecord(title, sub);
+            } else {
+                copyQuizMarks(sub, quizContents[title]);
+            }
+        });
+        getTopicQuizList(topic).forEach(quiz => {
+            const title = quiz.quiz_title;
+            if (!title) return;
+            if (!quizContents[title] || !(quizContents[title].questions || []).length) {
+                quizContents[title] = packQuizRecord(title, quiz);
+            } else {
+                copyQuizMarks(quiz, quizContents[title]);
+            }
+        });
+    });
+}
+
+function buildQuizMenuItemHtml(title) {
+    return `
+        <i class="fas fa-question-circle quiz-icon"></i>
+        <div class="menu-subtopic-text">
+            <span class="menu-subtopic-title">${escapeHtml(title)}</span>
+            <span class="quiz-menu-meta"></span>
+        </div>
+        <span class="quiz-marks-badge"></span>
+        <div class="menu-subtopic-actions">
+            <span class="move-four-direction move-quiz" title="Move Quiz (Drag within topic)"><i class="fas fa-arrows-up-down-left-right"></i></span>
+            <span class="menu-rename-quiz" title="Edit Quiz & Grading"><i class="fas fa-edit"></i></span>
+            <span class="menu-delete-subtopic" title="Delete"><i class="fas fa-trash-alt"></i></span>
+        </div>`;
+}
+
+function updateQuizMenuBadges() {
+    document.querySelectorAll('.menu-subtopic-item[data-type="quiz"]').forEach(item => {
+        const title = item.getAttribute('data-quiz-title');
+        const qdata = quizContents[title] || {};
+        const summary = resolveQuizMarksFromData(qdata);
+        const qcount = Array.isArray(qdata.questions) ? qdata.questions.length : 0;
+        let metaEl = item.querySelector('.quiz-menu-meta');
+        if (!metaEl) {
+            metaEl = document.createElement('span');
+            metaEl.className = 'quiz-menu-meta';
+            const textWrap = item.querySelector('.menu-subtopic-text');
+            if (textWrap) textWrap.appendChild(metaEl);
+        }
+        let badgeEl = item.querySelector('.quiz-marks-badge');
+        if (!badgeEl) {
+            badgeEl = document.createElement('span');
+            badgeEl.className = 'quiz-marks-badge';
+            const actions = item.querySelector('.menu-subtopic-actions');
+            if (actions) item.insertBefore(badgeEl, actions);
+            else item.appendChild(badgeEl);
+        }
+        item.classList.toggle('quiz-marks-missing', !summary.configured);
+        if (summary.configured) {
+            badgeEl.className = 'quiz-marks-badge quiz-marks-badge-ok';
+            badgeEl.textContent = String(summary.total);
+            badgeEl.title = 'Total marks';
+            if (metaEl) metaEl.textContent = qcount + ' question' + (qcount === 1 ? '' : 's');
+        } else {
+            badgeEl.className = 'quiz-marks-badge quiz-marks-badge-warn';
+            badgeEl.textContent = '!';
+            badgeEl.title = 'Grading marks not configured — click edit';
+            if (metaEl) metaEl.textContent = qcount + ' q · Set marks';
+        }
+    });
+}
+
+function updateQuizMarksPreview() {
+    const preview = document.getElementById('quiz-marks-preview');
+    if (!preview) return;
+    const parsed = parseQuizMarksInputs();
+    if (!parsed.ok) {
+        preview.textContent = parsed.error || '';
+        preview.classList.toggle('is-error', !!parsed.error);
+        return;
+    }
+    preview.classList.remove('is-error');
+    const attempts = parsed.attempts || 1;
+    const qcount = (quizContents[renameOldName]?.questions || []).length
+        || (currentQuizTitle && (quizContents[currentQuizTitle]?.questions || []).length)
+        || 0;
+    const perQ = perQuestionMarks(parsed.total, qcount);
+    let line = parsed.total + ' total marks';
+    if (perQ != null) {
+        line += ' · ' + perQ + ' per question (' + qcount + ')';
+    }
+    line += ' · ' + attempts + ' attempt' + (attempts === 1 ? '' : 's');
+    preview.textContent = line;
+}
+
+function parseQuizMarksInputs() {
+    const totalRaw = (document.getElementById('quizTotalMarksInput')?.value ?? '').trim();
+    const attemptsRaw = (document.getElementById('quizMaxAttemptsInput')?.value ?? '').trim();
+    if (totalRaw === '') {
+        return { ok: false, error: 'Enter total marks' };
+    }
+    const total = Number(totalRaw);
+    if (!Number.isFinite(total) || total <= 0) {
+        return { ok: false, error: 'Total marks must be greater than 0' };
+    }
+    let attempts = 1;
+    if (attemptsRaw !== '') {
+        const attemptsNum = Number(attemptsRaw);
+        if (!Number.isInteger(attemptsNum) || attemptsNum < 1) {
+            return { ok: false, error: 'Number of attempts must be a whole number of 1 or more' };
+        }
+        attempts = attemptsNum;
+    }
+    return { ok: true, total, attempts };
+}
+
+function fillQuizMarksInputs(title) {
+    const quiz = quizContents[title] || {};
+    const questionCount = Array.isArray(quiz.questions) ? quiz.questions.length : 0;
+    const totalInput = document.getElementById('quizTotalMarksInput');
+    const attemptsInput = document.getElementById('quizMaxAttemptsInput');
+    if (totalInput) {
+        totalInput.value = (quiz.total_marks != null && quiz.total_marks !== '')
+            ? quiz.total_marks
+            : (questionCount || '');
+    }
+    if (attemptsInput) {
+        attemptsInput.value = (quiz.max_attempts != null && quiz.max_attempts !== '')
+            ? quiz.max_attempts
+            : 1;
+    }
+    updateQuizMarksPreview();
+}
+
+function renderQuizStatsBar(title) {
+    const bar = document.getElementById('quiz-stats-bar');
+    if (!bar) return;
+    const qdata = quizContents[title] || {};
+    const qcount = (qdata.questions || []).length;
+    const summary = resolveQuizMarksFromData(qdata);
+    const attemptsLabel = (summary.attempts || 1) + ' attempt' + ((summary.attempts || 1) === 1 ? '' : 's');
+    const marksHtml = summary.configured
+        ? `<span class="quiz-stat quiz-stat-ok"><i class="fas fa-check-circle"></i> ${summary.total} total${summary.perQuestion != null ? ' · ' + summary.perQuestion + ' per question' : ''} · ${attemptsLabel}</span>`
+        : `<span class="quiz-stat quiz-stat-warn"><i class="fas fa-exclamation-triangle"></i> Grading not configured — use Configure Grading</span>`;
+    bar.innerHTML = `
+        <span class="quiz-stat"><i class="fas fa-list-ol"></i> ${qcount} question${qcount === 1 ? '' : 's'}</span>
+        ${marksHtml}
+    `;
+    const subtitle = document.getElementById('quiz-editor-subtitle');
+    if (subtitle) subtitle.textContent = title || '';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -331,6 +655,9 @@ function loadInitialData() {
             quizContents = {};
         }
     }
+    seedQuizContentsFromTopics();
+    applyDefaultConfigToAllQuizzes();
+    updateQuizMenuBadges();
 }
 
 /* ============================================================
@@ -347,13 +674,46 @@ function setupModals() {
         if (confirmBtn) {
             confirmBtn.onclick = () => {
                 const newName = document.getElementById('newNameInput').value.trim();
-                if (newName && newName !== renameOldName) {
+                if (renameType === 'quiz') {
+                    const parsed = parseQuizMarksInputs();
+                    if (!parsed.ok) {
+                        showToast(parsed.error);
+                        return;
+                    }
+                    persistQuizMarks(renameOldName, parsed.total, parsed.attempts);
+                }
+                if (!newName) {
+                    showToast('Name cannot be empty');
+                    return;
+                }
+                if (newName !== renameOldName) {
                     performRename(renameType, renameElement, renameOldName, newName);
+                } else if (renameType === 'quiz') {
+                    markDirty();
+                    showToast('Quiz marks saved');
                 }
                 renameModal.style.display = 'none';
             };
         }
+        ['quizTotalMarksInput', 'quizMaxAttemptsInput'].forEach(id => {
+            document.getElementById(id)?.addEventListener('input', updateQuizMarksPreview);
+            document.getElementById(id)?.addEventListener('change', updateQuizMarksPreview);
+        });
     }
+
+    document.getElementById('quiz-config-grading-btn')?.addEventListener('click', () => {
+        if (!currentQuizTitle) {
+            showToast('Select a quiz first');
+            return;
+        }
+        let quizItem = null;
+        document.querySelectorAll('.menu-subtopic-item[data-type="quiz"]').forEach(item => {
+            if (item.getAttribute('data-quiz-title') === currentQuizTitle) {
+                quizItem = item;
+            }
+        });
+        showRenameModal('quiz', quizItem, currentQuizTitle);
+    });
     
     deleteModal = document.getElementById('deleteModal');
     if (deleteModal) {
@@ -528,12 +888,288 @@ function updateSubtopicOrderInTopic(topicElement) {
 }
 
 /* ============================================================
-   NO ADD FUNCTIONALITY - Buttons removed
+   ADD PAGE / ADD QUIZ / ADD SECTION
    ============================================================ */
+function closeAddMenus() {
+    document.querySelectorAll('.menu-add-wrap.open').forEach(wrap => {
+        wrap.classList.remove('open');
+        const trigger = wrap.querySelector('.menu-add-item');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+}
+
+function allUsedTitles() {
+    const used = new Set();
+    (currentTopicsData || []).forEach(topic => {
+        if (topic.title) used.add(topic.title);
+        (topic.subtopics || []).forEach(sub => {
+            if (sub.quiz_title) used.add(sub.quiz_title);
+            if (sub.title) used.add(sub.title);
+        });
+        getTopicQuizList(topic).forEach(quiz => {
+            if (quiz.quiz_title) used.add(quiz.quiz_title);
+        });
+    });
+    Object.keys(subtopicContents || {}).forEach(key => used.add(key));
+    Object.keys(quizContents || {}).forEach(key => used.add(key));
+    document.querySelectorAll('[data-subtopic-title], [data-quiz-title]').forEach(el => {
+        const title = el.getAttribute('data-subtopic-title') || el.getAttribute('data-quiz-title');
+        if (title) used.add(title);
+    });
+    return used;
+}
+
+function uniqueTitle(base) {
+    const used = allUsedTitles();
+    let name = base;
+    let n = 1;
+    while (used.has(name)) {
+        n += 1;
+        name = `${base} ${n}`;
+    }
+    return name;
+}
+
+function findTopicFromElement(topicElement) {
+    if (!topicElement) return null;
+    const topicTitle = topicElement.querySelector('.menu-topic-title')?.textContent?.trim()
+        || topicElement.getAttribute('data-topic-title');
+    if (!topicTitle) return null;
+    return currentTopicsData.find(t => t.title === topicTitle) || null;
+}
+
+function ensureTopicListVisible(topicElement) {
+    const list = topicElement?.querySelector('.menu-subtopics-list');
+    if (list) list.classList.remove('collapsed');
+    return list;
+}
+
+function selectOutlineItem(item) {
+    if (!item) return;
+    const type = item.getAttribute('data-type');
+    document.querySelectorAll('.menu-subtopic-item.active').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+
+    if (type === 'quiz') {
+        const quizTitle = item.getAttribute('data-quiz-title');
+        if (!quizTitle) return;
+        currentQuizTitle = quizTitle;
+        currentSubtopicTitle = null;
+        loadQuizContent(quizTitle);
+        document.getElementById('content-title').innerHTML = '<i class="fas fa-question-circle"></i> ' + escapeHtml(quizTitle);
+        document.getElementById('content-body').style.display = 'none';
+        document.getElementById('quiz-display').classList.remove('d-none');
+        fitStep4Editor();
+        return;
+    }
+
+    const title = item.getAttribute('data-subtopic-title');
+    if (!title) return;
+    currentSubtopicTitle = title;
+    currentQuizTitle = null;
+    whenEditorReady(() => loadPageContent(title));
+    document.getElementById('content-title').innerHTML = '<i class="fas fa-file-alt"></i> ' + escapeHtml(title);
+    document.getElementById('quiz-display').classList.add('d-none');
+    document.getElementById('content-body').style.display = '';
+    fitStep4Editor();
+}
+
+function addPageToTopic(topicElement, options) {
+    if (currentSubtopicTitle) saveCurrentContent();
+    if (currentQuizTitle) saveCurrentQuizEdits();
+
+    const topic = findTopicFromElement(topicElement);
+    if (!topic) {
+        showToast('Could not add page');
+        return;
+    }
+
+    const title = uniqueTitle('New Page');
+    topic.subtopics = topic.subtopics || [];
+    topic.subtopics.push({
+        type: 'page',
+        title,
+        content: { text: '', itemid: 0 }
+    });
+    subtopicContents[title] = { text: '', itemid: 0 };
+
+    const list = ensureTopicListVisible(topicElement);
+    if (!list) return;
+
+    const el = document.createElement('div');
+    el.className = 'menu-subtopic-item';
+    el.setAttribute('data-subtopic-id', 'page_' + Date.now());
+    el.setAttribute('data-subtopic-title', title);
+    el.setAttribute('data-type', 'subtopic');
+    el.setAttribute('data-original-title', title);
+    el.innerHTML = `
+        <i class="fas fa-file-alt"></i>
+        <span class="menu-subtopic-title">${escapeHtml(title)}</span>
+        <div class="menu-subtopic-actions">
+            <span class="move-four-direction move-subtopic" title="Move Page (Drag within topic)"><i class="fas fa-arrows-up-down-left-right"></i></span>
+            <span class="menu-rename-subtopic" title="Rename Page"><i class="fas fa-edit"></i></span>
+            <span class="menu-delete-subtopic" title="Delete"><i class="fas fa-trash-alt"></i></span>
+        </div>`;
+    list.appendChild(el);
+
+    initializeDragAndDrop();
+    updateStats();
+    markDirty();
+    selectOutlineItem(el);
+    if (!options || options.toast !== false) {
+        showToast(`Page "${title}" added`);
+    }
+}
+
+function addQuizToTopic(topicElement) {
+    if (currentSubtopicTitle) saveCurrentContent();
+    if (currentQuizTitle) saveCurrentQuizEdits();
+
+    const topic = findTopicFromElement(topicElement);
+    if (!topic) {
+        showToast('Could not add quiz');
+        return;
+    }
+
+    const title = uniqueTitle('New Quiz');
+    const quizObj = {
+        type: 'quiz',
+        quiz_title: title,
+        title,
+        instructions: '',
+        questions: []
+    };
+    topic.subtopics = topic.subtopics || [];
+    topic.subtopics.push(quizObj);
+    const existingWithQuestions = getTopicQuizList(topic).find(q => (q.questions || []).length);
+    if (!existingWithQuestions) {
+        setTopicQuizData(topic, quizObj);
+    } else {
+        topic.quiz_included = 1;
+    }
+    quizContents[title] = {
+        quiz_title: title,
+        instructions: '',
+        questions: []
+    };
+    ensureQuizDefaults(title);
+
+    const list = ensureTopicListVisible(topicElement);
+    if (!list) return;
+
+    const el = document.createElement('div');
+    el.className = 'menu-subtopic-item menu-quiz-item';
+    el.setAttribute('data-quiz-title', title);
+    el.setAttribute('data-type', 'quiz');
+    el.setAttribute('data-quiz-id', 'quiz_' + Date.now());
+    el.setAttribute('data-original-title', title);
+    el.innerHTML = buildQuizMenuItemHtml(title);
+    list.appendChild(el);
+
+    initializeDragAndDrop();
+    updateStats();
+    updateQuizMenuBadges();
+    markDirty();
+    selectOutlineItem(el);
+    showToast(`Quiz "${title}" added`);
+}
+
+function buildTopicMenuHtml(title) {
+    return `
+        <div class="menu-topic-header">
+            <i class="fas fa-folder-open"></i>
+            <span class="menu-topic-title">${escapeHtml(title)}</span>
+            <div class="menu-topic-actions">
+                <div class="menu-add-wrap">
+                    <span class="menu-add-item" title="Add page or quiz" role="button" aria-haspopup="true" aria-expanded="false">
+                        <i class="fas fa-plus"></i>
+                    </span>
+                    <div class="menu-add-dropdown" role="menu">
+                        <button type="button" class="menu-add-page" role="menuitem">
+                            <i class="fas fa-file-alt"></i> Add page
+                        </button>
+                        <button type="button" class="menu-add-quiz" role="menuitem">
+                            <i class="fas fa-question-circle"></i> Add quiz
+                        </button>
+                    </div>
+                </div>
+                <span class="move-four-direction move-topic" title="Move Topic (Drag to reposition)"><i class="fas fa-arrows-up-down-left-right"></i></span>
+                <span class="menu-rename-topic" title="Rename Topic"><i class="fas fa-edit"></i></span>
+                <span class="menu-delete-topic" title="Delete Topic"><i class="fas fa-trash-alt"></i></span>
+            </div>
+        </div>
+        <div class="menu-subtopics-list"></div>`;
+}
+
+function addSection() {
+    if (currentSubtopicTitle) saveCurrentContent();
+    if (currentQuizTitle) saveCurrentQuizEdits();
+
+    const list = document.getElementById('menu-topics-list');
+    if (!list) {
+        showToast('Could not add section');
+        return;
+    }
+
+    const title = uniqueTitle('New Section');
+    const topic = {
+        id: 'topic_' + Date.now(),
+        title,
+        subtopics: [],
+        quiz_included: 0
+    };
+    currentTopicsData.push(topic);
+
+    const el = document.createElement('div');
+    el.className = 'menu-topic-item';
+    el.setAttribute('data-topic-id', topic.id);
+    el.setAttribute('data-topic-title', title);
+    el.setAttribute('data-original-title', title);
+    el.innerHTML = buildTopicMenuHtml(title);
+    list.appendChild(el);
+
+    initializeDragAndDrop();
+    updateStats();
+    markDirty();
+    addPageToTopic(el, { toast: false });
+    showToast(`Section "${title}" added`);
+}
+
 function setupGlobalEventListeners() {
     const topicsList = document.getElementById('menu-topics-list');
     if (topicsList) {
+        topicsList.addEventListener('mousedown', function(e) {
+            if (e.target.closest('.menu-add-wrap, .menu-rename-topic, .menu-delete-topic, .menu-rename-subtopic, .menu-rename-quiz, .menu-delete-subtopic')) {
+                e.stopPropagation();
+            }
+        });
         topicsList.addEventListener('click', function(e) {
+            if (e.target.closest('.menu-add-page')) {
+                e.stopPropagation();
+                const topicItem = e.target.closest('.menu-topic-item');
+                closeAddMenus();
+                addPageToTopic(topicItem);
+                return;
+            }
+            if (e.target.closest('.menu-add-quiz')) {
+                e.stopPropagation();
+                const topicItem = e.target.closest('.menu-topic-item');
+                closeAddMenus();
+                addQuizToTopic(topicItem);
+                return;
+            }
+            if (e.target.closest('.menu-add-item')) {
+                e.stopPropagation();
+                const wrap = e.target.closest('.menu-add-wrap');
+                const willOpen = wrap && !wrap.classList.contains('open');
+                closeAddMenus();
+                if (wrap && willOpen) {
+                    wrap.classList.add('open');
+                    const trigger = wrap.querySelector('.menu-add-item');
+                    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
             if (e.target.closest('.menu-delete-topic')) {
                 e.stopPropagation();
                 const topicItem = e.target.closest('.menu-topic-item');
@@ -574,17 +1210,45 @@ function setupGlobalEventListeners() {
             }
         });
     }
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.menu-add-wrap')) {
+            closeAddMenus();
+        }
+    });
+
+    document.getElementById('add-section-btn')?.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAddMenus();
+        addSection();
+    });
     
     const addQuizBtn = document.getElementById('add-new-quiz-btn');
     if (addQuizBtn) {
         addQuizBtn.addEventListener('click', () => {
-            if (currentQuizTitle && quizContents[currentQuizTitle]) {
+            if (currentQuizTitle) {
+                if (!quizContents[currentQuizTitle]) {
+                    quizContents[currentQuizTitle] = { quiz_title: currentQuizTitle, instructions: '', questions: [] };
+                }
                 addQuizQuestion(currentQuizTitle);
-            } else if (!currentQuizTitle) {
+            } else {
                 alert('Please select a quiz first');
             }
         });
     }
+
+    document.getElementById('save-quiz-btn')?.addEventListener('click', () => {
+        if (!currentQuizTitle) {
+            showToast('Select a quiz first');
+            return;
+        }
+        saveCurrentQuizEdits();
+        markDirty();
+        updateQuizMenuBadges();
+        renderQuizStatsBar(currentQuizTitle);
+        showToast('Quiz saved');
+    });
 }
 
 /* ============================================================
@@ -734,10 +1398,17 @@ function showRenameModal(type, element, oldName) {
     renameOldName = oldName;
     const modalTitle = document.getElementById('renameModalTitle');
     const nameInput = document.getElementById('newNameInput');
+    const marksFields = document.getElementById('quiz-marks-fields');
+    const modalContent = document.querySelector('#renameModal .rename-modal-content');
+    const confirmBtn = document.getElementById('renameConfirmBtn');
     if (type === 'topic') modalTitle.textContent = 'Rename Topic';
     else if (type === 'subtopic') modalTitle.textContent = 'Rename Page';
-    else if (type === 'quiz') modalTitle.textContent = 'Rename Quiz';
+    else if (type === 'quiz') modalTitle.textContent = 'Edit Quiz';
+    if (confirmBtn) confirmBtn.textContent = type === 'quiz' ? 'Save' : 'Rename';
     nameInput.value = oldName;
+    if (marksFields) marksFields.style.display = type === 'quiz' ? '' : 'none';
+    if (modalContent) modalContent.classList.toggle('rename-modal-quiz', type === 'quiz');
+    if (type === 'quiz') fillQuizMarksInputs(oldName);
     renameModal.style.display = 'block';
     nameInput.focus();
     nameInput.select();
@@ -797,7 +1468,7 @@ function renameSubtopic(subtopicElement, oldName, newName) {
 
 function renameQuiz(quizElement, oldName, newName) {
     const titleSpan = quizElement.querySelector('.menu-subtopic-title');
-    if (titleSpan) titleSpan.innerHTML = '📝 ' + escapeHtml(newName);
+    if (titleSpan) titleSpan.textContent = newName;
     quizElement.setAttribute('data-quiz-title', newName);
     quizElement.setAttribute('data-original-title', newName);
     
@@ -830,6 +1501,7 @@ function renameQuiz(quizElement, oldName, newName) {
         document.getElementById('content-title').innerHTML = '<i class="fas fa-question-circle"></i> ' + escapeHtml(newName);
         loadQuizContent(newName);
     }
+    updateQuizMenuBadges();
 }
 
 /* ============================================================
@@ -895,6 +1567,62 @@ function setItemId(id) {
 function getItemId() {
     const h = document.getElementById('contenteditor_itemid');
     return h ? Number(h.value) : 0;
+}
+
+async function promoteHtmlForSave(html, itemid) {
+    const text = String(html || '');
+    if (!/draftfile\.php|tokenpluginfile\.php/i.test(text)) {
+        return text;
+    }
+    const courseid = document.querySelector('#step4-form input[name="id"]')?.value
+        || document.querySelector('input[name="id"]')?.value
+        || '';
+    const sesskey = (window.M && M.cfg && M.cfg.sesskey)
+        || document.querySelector('input[name="sesskey"]')?.value
+        || '';
+    const wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
+    if (!courseid || !sesskey || !wwwroot) {
+        return text;
+    }
+    try {
+        const body = new URLSearchParams();
+        body.set('id', String(courseid));
+        body.set('sesskey', String(sesskey));
+        body.set('html', text);
+        body.set('itemid', String(itemid || getItemId() || 0));
+        const resp = await fetch(wwwroot + '/local/haccgen/promote_html.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+            body,
+            credentials: 'same-origin',
+        });
+        if (!resp.ok) {
+            return text;
+        }
+        const data = await resp.json();
+        return (data && typeof data.html === 'string' && data.html) ? data.html : text;
+    } catch (e) {
+        return text;
+    }
+}
+
+async function promoteAllContentsForSave() {
+    if (currentSubtopicTitle && !isSaving) {
+        saveCurrentContent();
+    }
+    const titles = Object.keys(subtopicContents || {});
+    for (const title of titles) {
+        const obj = subtopicContents[title];
+        if (typeof obj === 'object' && obj !== null && typeof obj.text === 'string') {
+            obj.text = await promoteHtmlForSave(obj.text, obj.itemid);
+        }
+    }
+    if (currentSubtopicTitle && subtopicContents[currentSubtopicTitle]) {
+        const current = subtopicContents[currentSubtopicTitle];
+        if (typeof current === 'object' && current.text) {
+            setEditorContent(current.text);
+        }
+    }
 }
 
 function saveCurrentContent() {
@@ -977,6 +1705,7 @@ function setupContentLoading() {
                 document.getElementById('content-title').innerHTML = '<i class="fas fa-question-circle"></i> ' + escapeHtml(quizTitle);
                 document.getElementById('content-body').style.display = 'none';
                 document.getElementById('quiz-display').classList.remove('d-none');
+                fitStep4Editor();
             }
             return;
         }
@@ -1013,8 +1742,9 @@ function loadQuizContent(title) {
     container.innerHTML = '';
     currentQuizTitle = title;
 
+    renderQuizStatsBar(title);
     if (!quizData || !quizData.questions || !quizData.questions.length) {
-        container.innerHTML = '<p><em>No questions found. Click "Add Question Manually" to create one.</em></p>';
+        container.innerHTML = '<p><em>No questions yet. Use Add Question to create one.</em></p>';
         return;
     }
 
@@ -1108,6 +1838,7 @@ function attachQuizEventListeners(quizTitle) {
             quizContents[quizTitle].questions.splice(index, 1);
             quizContents[quizTitle].questions.forEach((q, i) => { q.question_id = `q${i+1}`; });
             loadQuizContent(quizTitle);
+            updateQuizMenuBadges();
             showToast('Question deleted');
         });
     });
@@ -1129,6 +1860,7 @@ function addQuizQuestion(quizTitle) {
         explanation: ''
     });
     loadQuizContent(quizTitle);
+    updateQuizMenuBadges();
     setTimeout(() => {
         const lastCard = document.querySelector(`.quiz-question[data-index="${newIndex}"]`);
         if (lastCard) lastCard.querySelector('.edit-question-btn')?.click();
@@ -1159,6 +1891,7 @@ function loadFirstSubtopic() {
                 document.getElementById('content-title').innerHTML = '<i class="fas fa-question-circle"></i> ' + escapeHtml(quizTitle);
                 document.getElementById('content-body').style.display = 'none';
                 document.getElementById('quiz-display').classList.remove('d-none');
+                fitStep4Editor();
             }
         }
     } else {
@@ -1181,6 +1914,26 @@ function setupFormSubmission() {
     const form = document.getElementById('step4-form');
     if (!form) return;
 
+    const saveBtn = document.getElementById('save-create-btn');
+    const draftBtn = document.getElementById('savedraft-btn');
+    const saveBtnText = saveBtn ? saveBtn.innerHTML : '';
+    let saveGeneration = 0;
+
+    const resetSaveUi = () => {
+        if (saveBtn) {
+            saveBtn.innerHTML = saveBtnText;
+            saveBtn.disabled = false;
+        }
+        if (draftBtn) draftBtn.disabled = false;
+        isSubmitting = false;
+        isSaving = false;
+    };
+
+    document.getElementById('step4-cancel-btn')?.addEventListener('click', () => {
+        saveGeneration += 1;
+        resetSaveUi();
+    });
+
     form.addEventListener('submit', async function(e) {
         if (isSubmitting) {
             e.preventDefault();
@@ -1189,11 +1942,12 @@ function setupFormSubmission() {
 
         e.preventDefault();
 
+        const generation = ++saveGeneration;
         const submitter = e.submitter;
-        const saveBtn = document.getElementById('save-create-btn');
-        const draftBtn = document.getElementById('savedraft-btn');
-        const originalText = saveBtn ? saveBtn.innerHTML : '';
-        if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        if (saveBtn) {
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            saveBtn.disabled = true;
+        }
         if (draftBtn) draftBtn.disabled = true;
 
         try {
@@ -1204,6 +1958,9 @@ function setupFormSubmission() {
             isSaving = true;
 
             const payload = await buildPayload();
+            if (generation !== saveGeneration) {
+                return;
+            }
             const jsonPayload = JSON.stringify(payload);
             
             setPayloadHidden(jsonPayload);
@@ -1221,15 +1978,28 @@ function setupFormSubmission() {
                 form.appendChild(hidden);
             }
 
+            const dirtyBeforeSubmit = isDirty;
+            let leftPage = false;
+            const markLeft = () => { leftPage = true; };
+            window.addEventListener('pagehide', markLeft);
+            isDirty = false;
             form.submit();
+            setTimeout(() => {
+                window.removeEventListener('pagehide', markLeft);
+                if (leftPage || generation !== saveGeneration) {
+                    return;
+                }
+                isDirty = dirtyBeforeSubmit;
+                resetSaveUi();
+            }, 0);
 
         } catch (error) {
+            if (generation !== saveGeneration) {
+                return;
+            }
             console.error('Save error:', error);
             alert(error.message || 'Failed to save. Please try again.');
-            if (saveBtn) saveBtn.innerHTML = originalText;
-            if (draftBtn) draftBtn.disabled = false;
-            isSubmitting = false;
-            isSaving = false;
+            resetSaveUi();
         }
     });
 }
@@ -1239,6 +2009,7 @@ async function buildPayload() {
     
     if (currentSubtopicTitle && !isSaving) saveCurrentContent();
     if (currentQuizTitle && !isSaving) saveCurrentQuizEdits();
+    await promoteAllContentsForSave();
     
     for (const qtitle in quizContents) {
         if (!quizContents[qtitle]?.questions) continue;
@@ -1277,14 +2048,13 @@ async function buildPayload() {
                 });
             } else if (itemType === 'quiz') {
                 const qtitle = item.getAttribute('data-quiz-title');
-                const qdata = quizContents[qtitle];
-                if (qdata && Array.isArray(qdata.questions)) {
-                    subtopics.push({
-                        type: 'quiz',
-                        quiz_title: qtitle,
-                        instructions: qdata.instructions || '',
-                        questions: qdata.questions
-                    });
+                const qdata = quizContents[qtitle] || {
+                    quiz_title: qtitle,
+                    instructions: '',
+                    questions: []
+                };
+                if (Array.isArray(qdata.questions)) {
+                    subtopics.push(Object.assign({ type: 'quiz' }, packQuizRecord(qtitle, qdata)));
                 }
             }
         });
@@ -1438,11 +2208,13 @@ function escapeHtml(text) {
 }
 
 window.addEventListener('beforeunload', (e) => {
-    if (isDirty) {
+    if (isDirty && !isSubmitting) {
         e.preventDefault();
         e.returnValue = 'You have unsaved changes.';
     }
 });
+
+function fitStep4Editor() {}
 
 window.addEventListener('resize', function() {
     const overlay = document.getElementById('menu-overlay');
@@ -1457,7 +2229,7 @@ body { margin: 0; padding: 0; overflow-x: hidden; }
 .drawer.drawer-left, .drawer.drawer-right, #nav-drawer, .drawer-toggles, .block_navigation, .block_settings {
     display: none !important;
 }
-.haccgen-layout { display: flex; width: 100%; position: relative; min-height: calc(100vh - 60px); }
+.haccgen-layout { display: flex; width: 100%; position: relative; min-height: 0; align-items: stretch; }
 .hamburger-toggle-btn {
     position: absolute;
     top: -45px;
@@ -1485,7 +2257,7 @@ body { margin: 0; padding: 0; overflow-x: hidden; }
 .haccgen-side-menu {
     width: 320px; background: #ffffff; color: #333333; flex-shrink: 0; transition: transform 0.3s ease-in-out;
     display: flex; flex-direction: column; box-shadow: 2px 0 15px rgba(0,0,0,0.1); position: relative;
-    height: calc(100vh - 60px); overflow: hidden; border-right: 1px solid #e0e0e0;
+    height: 100%; max-height: calc(100vh - 72px); min-height: 0; align-self: stretch; overflow: hidden; border-right: 1px solid #e0e0e0;
 }
 .haccgen-side-menu.open { transform: translateX(0); }
 .haccgen-side-menu:not(.open) { transform: translateX(-100%); position: fixed; left: 0; top: 0; height: 100%; z-index: 1000; }
@@ -1499,18 +2271,22 @@ body { margin: 0; padding: 0; overflow-x: hidden; }
 .progress-bar-custom { height: 4px; background: #e0e0e0; border-radius: 2px; overflow: hidden; margin: 6px 0; }
 .progress-fill { height: 100%; background: #0069cc; border-radius: 2px; transition: width 0.3s ease; }
 .progress-stats { font-size: 11px; opacity: 0.8; color: #666; }
-.menu-content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; }
+.menu-content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 0; }
 .menu-content::-webkit-scrollbar { width: 4px; }
 .menu-content::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 2px; }
 .menu-content::-webkit-scrollbar-thumb { background: #c0c0c0; border-radius: 2px; }
 .menu-footer { padding: 12px 20px; border-top: 1px solid #e0e0e0; font-size: 10px; text-align: center; flex-shrink: 0; color: #999; }
-.haccgen-editor-section { flex: 1; background: #f5f5f5; min-height: calc(100vh - 60px); overflow-y: auto; padding: 20px; }
-.editor-container { width: 100%; max-width: 1100px; margin: 0 auto; }
-.editor-header { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #0069cc; }
+.haccgen-editor-section { flex: 1; min-width: 0; background: #f5f5f5; overflow: visible; padding: 16px 16px 12px; display: flex; flex-direction: column; }
+.haccgen-editor-section > form { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.editor-container { width: 100%; max-width: none; margin: 0; flex: 1; display: flex; flex-direction: column; }
+.editor-header { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #0069cc; flex-shrink: 0; }
 #content-title { margin: 0; font-size: 20px; font-weight: 600; color: #333; }
 #content-title i { color: #0069cc; margin-right: 8px; }
-.editor-content-wrapper { min-height: 500px; border: 1px solid #ddd; border-radius: 8px; padding: 15px; background: #fff; margin-bottom: 20px; }
-.quiz-preview-wrapper { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.editor-content-wrapper { border: 1px solid #ddd; border-radius: 8px; padding: 0; background: #fff; margin: 0; overflow: visible; }
+.editor-content-wrapper .tox-tinymce,
+.editor-content-wrapper .editor_atto_wrap,
+.editor-content-wrapper .form-control { width: 100% !important; max-width: none !important; }
+.quiz-preview-wrapper { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 12px; }
 .quiz-preview-wrapper h6 { margin: 0 0 15px 0; padding-bottom: 10px; border-bottom: 1px solid #eee; }
 .quiz-question { background: #f9f9f9; border-radius: 8px; }
 .menu-section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #0069cc; padding: 0 15px; margin-bottom: 8px; }
@@ -1519,7 +2295,86 @@ body { margin: 0; padding: 0; overflow-x: hidden; }
 .menu-topic-header:active { cursor: grabbing; }
 .menu-topic-header:hover { background: #e9ecef; }
 .menu-topic-title { flex: 1; font-weight: 500; font-size: 13px; word-break: break-word; color: #333; }
-.menu-topic-actions { display: flex; align-items: center; gap: 5px; }
+.menu-topic-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.menu-add-wrap { position: relative; display: inline-flex; }
+.menu-add-item { cursor: pointer; color: #0069cc; font-size: 12px; padding: 2px 6px; border-radius: 3px; transition: all 0.2s ease; display: inline-flex; align-items: center; }
+.menu-add-item:hover, .menu-add-wrap.open .menu-add-item { background: #e0e0e0; color: #0052a3; }
+.menu-add-dropdown {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    min-width: 140px;
+    padding: 4px 0;
+}
+.menu-add-wrap.open .menu-add-dropdown { display: block; }
+.menu-add-dropdown button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: none;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+}
+.menu-add-dropdown button:hover { background: #f0f0f0; color: #0069cc; }
+.menu-add-section-bar {
+    position: relative;
+    flex: 0 0 auto;
+    height: 52px;
+    background: #fff;
+    z-index: 6;
+}
+.menu-add-section-btn {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: auto;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px dashed #0069cc;
+    border-radius: 6px;
+    background: #f4f8fc;
+    color: #0069cc;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.menu-add-section-btn:hover { background: #e8f0fe; color: #0052a3; }
+.menu-quiz-item.quiz-marks-missing { background: #fffbeb; border-left: 3px solid #f59e0b; }
+.menu-subtopic-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.quiz-menu-meta { font-size: 10px; color: #6b7280; }
+.quiz-marks-badge { flex-shrink: 0; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; line-height: 1.6; }
+.quiz-marks-badge-ok { background: #dbeafe; color: #1d4ed8; }
+.quiz-marks-badge-warn { background: #fef3c7; color: #b45309; min-width: 20px; text-align: center; }
+.quiz-editor-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid #e8eef5; margin-bottom: 12px; }
+.quiz-toolbar-left h6 { margin: 0; font-size: 16px; font-weight: 600; color: #1a3a5c; }
+.quiz-editor-subtitle { display: block; margin-top: 4px; font-size: 12px; color: #6b7280; }
+.quiz-toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.quiz-stats-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.quiz-stat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 6px 10px; border-radius: 999px; background: #f0f4f8; color: #374151; }
+.quiz-stat-ok { background: #e8f5e9; color: #1b5e20; }
+.quiz-stat-warn { background: #fff3e0; color: #e65100; }
+.rename-modal-content.rename-modal-quiz { width: 560px; max-width: calc(100vw - 32px); }
+.quiz-marks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quiz-marks-field label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; }
+.quiz-marks-preview { color: #1d4ed8; background: #eff6ff; border-radius: 8px; padding: 8px 10px; }
+.quiz-marks-preview.is-error { color: #b45309; background: #fffbeb; }
+.edit-quiz-body-remark { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eee; }
 .move-four-direction { cursor: grab; color: #0069cc; font-size: 14px; padding: 2px 6px; border-radius: 4px; transition: all 0.2s ease; display: inline-flex; align-items: center; }
 .move-four-direction:active { cursor: grabbing; }
 .move-four-direction:hover { background: #e0e0e0; color: #0052a3; }
@@ -1557,21 +2412,56 @@ body { margin: 0; padding: 0; overflow-x: hidden; }
 .menu-overlay.active { display: block; }
 .crud-toast { position: fixed; bottom: 20px; right: 20px; background: #28a745; color: white; padding: 10px 20px; border-radius: 8px; z-index: 1100; animation: slideInRight 0.3s ease; font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
 @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-.tox.tox-tinymce { min-height: 450px !important; border-radius: 8px !important; }
+.tox.tox-tinymce:not(.tox-fullscreen) { height: calc(100vh - 230px) !important; min-height: 420px !important; width: 100% !important; max-width: none !important; border-radius: 8px !important; }
+#quiz-display:not(.d-none) { max-height: calc(100vh - 230px); overflow: auto; }
+.tox .tox-edit-area__iframe { background: #fff !important; }
 .modern-btn { padding: 8px 20px; border-radius: 6px; border: none; cursor: pointer; font-weight: 500; font-size: 13px; transition: all 0.2s ease; }
 .modern-btn-primary { background: #0069cc; color: white; }
 .modern-btn-primary:hover { background: #0052a3; transform: translateY(-1px); }
 .modern-btn-secondary { background: #6c757d; color: white; }
 .modern-btn-secondary:hover { background: #5a6268; transform: translateY(-1px); }
-.button-group { margin-top: 20px; }
+.button-group { flex: 0 0 auto; margin: 12px 0 0; padding: 12px 0 4px; position: sticky; bottom: 0; z-index: 5; background: #f5f5f5; }
 @media (max-width: 768px) {
     .hamburger-toggle-btn { top: 65px; left: 15px; padding: 8px 14px; font-size: 12px; }
     .hamburger-toggle-btn i { font-size: 14px; }
     .haccgen-side-menu { width: 280px; }
-    .haccgen-editor-section { padding: 15px; }
-    .editor-content-wrapper { min-height: 350px; }
+    .haccgen-editor-section { padding: 12px; }
     .rename-modal-content { width: 90%; margin: 30% auto; }
 }
+body.haccgen-step4 {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+body.haccgen-step4 #page-wrapper,
+body.haccgen-step4 #page,
+body.haccgen-step4 #page.drawers,
+body.haccgen-step4 #topofscroll,
+body.haccgen-step4 .main-inner,
+body.haccgen-step4 #page-content,
+body.haccgen-step4 #region-main-box,
+body.haccgen-step4 #region-main,
+body.haccgen-step4 #region-main [role="main"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible;
+}
+body.haccgen-step4 #page-header,
+body.haccgen-step4 .page-header-headings { display: none !important; }
+body.haccgen-step4 .haccgen-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+}
+body.haccgen-step4 #page-footer,
+body.haccgen-step4 .footer-popover,
+body.haccgen-step4 .btn-footer-popover { display: none !important; }
 #page-content { padding: 0 !important; margin: 0 !important; }
 .region-main { padding: 0 !important; margin: 0 !important; }
 

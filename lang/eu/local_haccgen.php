@@ -159,3 +159,11 @@ $string['untitledsubtopic'] = 'Azpigaia izenik gabe';
 $string['upload_error'] = 'Errorea gertatu da fitxategia igotzean.';
 $string['upload_pdf'] = 'Igo PDF';
 $string['yes'] = 'Bai';
+
+$string['quiz_editor_title'] = 'Quiz Editor';
+$string['quiz_configure_grading'] = 'Configure Grading';
+$string['quiz_add_question'] = 'Add Question';
+$string['quiz_save'] = 'Save Quiz';
+$string['quizgrading_modal_help'] = 'Total marks become the Moodle quiz grade. Each question is worth total marks divided by the number of questions. Number of attempts is how many times a learner may submit this quiz.';
+$string['quizgrading_attempts'] = 'Number of attempts';
+$string['quizgrading_attempts_help'] = 'Learners may retry this quiz until this limit.';

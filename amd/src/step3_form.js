@@ -243,6 +243,17 @@ export const init = () => {
             return;
         }
 
+        const minutes = parseInt(durationInput.value, 10);
+        if (!Number.isInteger(minutes) || minutes < 1) {
+            window.alert('Enter a valid duration in minutes (at least 1).');
+            return;
+        }
+        const quizCount = parseInt(quizQuestionInput.value || '1', 10);
+        if (quizYesRadio.checked && (quizCount < 1 || quizCount > 10)) {
+            window.alert('Quiz questions must be between 1 and 10.');
+            return;
+        }
+
         let existingTopic = {};
         if (currentEditingItem) {
             try {
@@ -256,13 +267,13 @@ export const init = () => {
             id: editIdInput.value || `topic-${Date.now()}`,
             title,
             description: descriptionInput.value.trim(),
-            estimated_duration: durationInput.value.trim(),
+            estimated_duration: minutes + ' minutes',
             learning_objectives: Array.from(
                 objectivesList.querySelectorAll('li span')
             ).map((s) => s.textContent),
             has_quiz: quizYesRadio.checked,
             quiz_question_count: quizYesRadio.checked
-                ? parseInt(quizQuestionInput.value || '1', 10)
+                ? quizCount
                 : 0,
             is_course_summary: existingTopic.is_course_summary || false,
             content: ''
