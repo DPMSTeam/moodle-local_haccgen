@@ -2393,3 +2393,92 @@ function local_haccgen_strip_lang_prompt(string $text): string {
     }
     return trim(implode("\n\n", $kept));
 }
+
+/**
+ * Matching key for a subtopic title, used by "Link button" subtopic links.
+ *
+ * Tags, entities, case and extra spaces are ignored, so the title read from the step 4
+ * outline matches the title the page or slide is created with.
+ *
+ * @param string $title Subtopic title.
+ * @return string
+ */
+function local_haccgen_subtopic_link_key(string $title): string {
+    $text = html_entity_decode(strip_tags($title), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+    return core_text::strtolower($text);
+}
+
+/**
+ * Rewrite "Link button" subtopic placeholders (href="#haccgen-subtopic=<title>").
+ *
+ * The HACC Gen extender inserts these while the course is still being edited in step 4,
+ * before the subtopic pages exist. $resolve gets the subtopic title and returns the new
+ * address, or null to leave that link unchanged (for example when no subtopic matches).
+ *
+ * @param string $html Content HTML.
+ * @param callable $resolve function(string $title): ?string
+ * @return string
+ */
+function local_haccgen_rewrite_subtopic_links(string $html, callable $resolve): string {
+    if ($html === '' || stripos($html, 'haccgen-subtopic=') === false) {
+        return $html;
+    }
+    $rewritten = preg_replace_callback(
+        // Any address in front of the # is ignored, in case an editor made the link absolute.
+        '/(\bhref\s*=\s*)(["\'])[^"\'#]*#haccgen-subtopic=([^"\']*)\2/i',
+        static function (array $m) use ($resolve): string {
+            $title = rawurldecode(html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $target = $resolve($title);
+            if ($target === null || $target === '') {
+                return $m[0];
+            }
+            return $m[1] . $m[2] . htmlspecialchars($target, ENT_QUOTES, 'UTF-8') . $m[2];
+        },
+        $html
+    );
+    return $rewritten ?? $html;
+}
+
+/**
+ * Point "Link button" subtopic links at the subtopic pages created in this run.
+ *
+ * Called after HACC Gen has created all pages of the course, because a button can link to
+ * a subtopic whose page is created later.
+ *
+ * @param array $createdpages List of ['pageid' => int, 'cmid' => int, 'title' => string].
+ * @return int Number of pages whose content changed.
+ */
+function local_haccgen_link_subtopic_pages(array $createdpages): int {
+    global $DB;
+
+    $cmbykey = [];
+    foreach ($createdpages as $created) {
+        $key = local_haccgen_subtopic_link_key((string) $created['title']);
+        // With two subtopics of the same title, a link goes to the first one.
+        if ($key !== '' && !isset($cmbykey[$key])) {
+            $cmbykey[$key] = (int) $created['cmid'];
+        }
+    }
+    if (!$cmbykey) {
+        return 0;
+    }
+    $resolve = static function (string $title) use ($cmbykey): ?string {
+        $key = local_haccgen_subtopic_link_key($title);
+        if (!isset($cmbykey[$key])) {
+            return null;
+        }
+        return (new moodle_url('/mod/page/view.php', ['id' => $cmbykey[$key]]))->out(false);
+    };
+
+    $changed = 0;
+    foreach ($createdpages as $created) {
+        $content = (string) $DB->get_field('page', 'content', ['id' => (int) $created['pageid']]);
+        $updated = local_haccgen_rewrite_subtopic_links($content, $resolve);
+        if ($updated !== $content) {
+            $DB->set_field('page', 'content', $updated, ['id' => (int) $created['pageid']]);
+            $changed++;
+        }
+    }
+    return $changed;
+}

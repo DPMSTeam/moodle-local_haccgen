@@ -701,6 +701,8 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                     'existing_sections' => count($existingsections),
                 ]);
                 // Create sections, pages, and quizzes from the payload.
+                // Pages created in this run, so "Link button" subtopic links can point at them.
+                $createdpages = [];
                 foreach ($topics as $topic) {
                     $topicname = $topic['title'] ?? 'Untitled Topic';
                     $sequence = outline_helper::get_creation_sequence($topic);
@@ -931,6 +933,11 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                             }
 
                             $log('Page content updated', ['pageid' => $page->id]);
+                            $createdpages[] = [
+                                'pageid' => (int) $page->id,
+                                'cmid' => (int) $cm->id,
+                                'title' => (string) $subtopicname,
+                            ];
                         } else if (($step['type'] ?? '') === 'quiz') {
                             $quizdata = $step['quiz_data'] ?? [];
                             if (empty($quizdata['questions'])) {
@@ -1136,6 +1143,8 @@ if (!empty($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST')
                     $sectionnumber++;
                     $log('Finished topic section', ['next_sectionnumber' => $sectionnumber]);
                 }
+                $linkedpages = local_haccgen_link_subtopic_pages($createdpages);
+                $log('SUBTOPIC_LINKS.RESOLVED', ['pages_changed' => $linkedpages]);
                 rebuild_course_cache($courseid);
                 // Insert content snapshot and link timestamp to it.
                 $createdbatchid = uniqid('created_', true);

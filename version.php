@@ -26,8 +26,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_haccgen';
-$plugin->version = 2026110400;
-$plugin->release = '1.8';
+$plugin->version = 2026121400;
+$plugin->release = '1.9';
 $plugin->requires = 2022112800;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = ['editor_tiny' => ANY_VERSION];
