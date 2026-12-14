@@ -20,7 +20,7 @@
     @copyright   2026 Dynamicpixel Multimedia Solutions
     @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 -->
-<XMLDB PATH="local/haccgen/db" VERSION="2025071106" COMMENT="AI Course Generator plugin DB schema">
+<XMLDB PATH="local/haccgen/db" VERSION="2026121400" COMMENT="AI Course Generator plugin DB schema">
     <TABLES>
 
         <TABLE NAME="local_haccgen_job" COMMENT="Background jobs for AI Course Generator">
@@ -102,7 +102,7 @@
                 <FIELD NAME="record_type" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" COMMENT="draft|created"/>
                 <FIELD NAME="contentid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="FK local_haccgen_content"/>
                 <FIELD NAME="batchid" TYPE="char" LENGTH="40" NOTNULL="false" COMMENT="Batch/run id (matches local_haccgen_content.batchid)"/>
-                <FIELD NAME="topic_summary" TYPE="text" LENGTH="medium" NOTNULL="false" COMMENT="JSON array of topic titles for this run"/>
+                <FIELD NAME="topicsummary" TYPE="text" LENGTH="medium" NOTNULL="false" COMMENT="JSON array of topic titles for this run"/>
                 <FIELD NAME="topic_generation_seconds" TYPE="number" LENGTH="10" DECIMALS="1" NOTNULL="false" COMMENT="Topic API call duration"/>
                 <FIELD NAME="topic_generated_at" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Unix time when topics were generated"/>
                 <FIELD NAME="content_generation_seconds" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Content job duration (seconds)"/>
